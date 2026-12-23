@@ -11,7 +11,7 @@ Use one row per story. Status values are Planned, In progress, In review, Verifi
 | IL-005 | `api` | Unassigned | Planned | |
 | IL-006 | `api` | Unassigned | Planned | |
 | IL-007 | `scheduler` | codex | In progress | `codex/il-007-scheduler`. 69 tests passed. CPU readiness, discovery, and scheduled generation verified. [Handoff](handoffs/il-007-scheduler.md). Merge pending. |
-| IL-008 | `scheduler` | Unassigned | Planned | |
+| IL-008 | `scheduler` | codex | In progress | `feat/il-008-cancellation-recovery`. Scheduler deadlines and cancellation. HTTP disconnect verification with IL-006. |
 | IL-009 | `measurement` | Unassigned | Planned | |
 | IL-010 | `measurement` | Unassigned | Planned | |
 | IL-011 | `measurement` | Unassigned | Planned | Requires M2 Max access for the baseline run. |
