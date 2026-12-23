@@ -1,5 +1,7 @@
 # Install only when running real model inference.
 torch>=2.6,<3
+# PyTorch 2.15 and 2.16 fail during MPS generation on macOS 14 (Darwin 23).
+torch<2.15; sys_platform == "darwin" and platform_machine == "arm64" and platform_release >= "23" and platform_release < "24"
 transformers>=4.57,<5
 huggingface-hub>=0.34,<1
 safetensors>=0.5,<1

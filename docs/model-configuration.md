@@ -13,7 +13,7 @@ python -m inference_lab.smoke configs/smollm2-135m.toml --device cpu
 
 Both reference profiles select MPS by default. Omit `--device cpu` to try MPS on an Apple Silicon Mac with an MPS-enabled PyTorch installation. The command fails with an actionable message when MPS is unavailable. It prints the completion and its token usage, effective device, precision, and resolved revision. Use `--json` for machine-readable output.
 
-Run the command with [SmolLM2-135M-Instruct](../configs/smollm2-135m.toml) or [Qwen2.5-0.5B-Instruct](../configs/qwen2.5-0.5b.toml) to select the other model. The profiles pin both revisions. The first Hub load uses the network to cache model and tokenizer artifacts. Set `HF_HOME` to choose a cache location or set `HF_HUB_OFFLINE=1` to use an already-cached revision without network access. The two profiles were verified on CPU with PyTorch 2.6.0 and Transformers 4.57.6. MPS generation still needs verification on an MPS-enabled host.
+Run the command with [SmolLM2-135M-Instruct](../configs/smollm2-135m.toml) or [Qwen2.5-0.5B-Instruct](../configs/qwen2.5-0.5b.toml) to select the other model. The profiles pin both revisions. The first Hub load uses the network to cache model and tokenizer artifacts. Set `HF_HOME` to choose a cache location or set `HF_HUB_OFFLINE=1` to use an already-cached revision without network access. Both profiles have passed CPU and Apple M2 Max MPS generation checks. [Quickstart verification](../developer-roadmap/handoffs/il-013-quickstart.md)
 
 ## Profile fields
 
@@ -42,4 +42,4 @@ The smoke command uses greedy decoding of the raw prompt. It counts the exact pr
 
 ## Runtime entry point
 
-`inference_lab.runtime.load_backend(config)` initializes the tokenizer and model from the same checkpoint before returning the backend. For a Hub checkpoint it also reports the resolved commit. Catch `ConfigError` or `ModelLoadError` to report startup failures. The backend returns the effective model identity through `model_info`. Pass the profile to the [local server](getting-started.md) with `--model-config` to load this backend for model discovery and readiness.
+`inference_lab.runtime.load_backend(config)` initializes the tokenizer and model from the same checkpoint before returning the backend. For a Hub checkpoint it also reports the resolved commit. Catch `ConfigError` or `ModelLoadError` to report startup failures. The backend returns the effective model identity through `model_info`. Pass the profile to the local server with `--model-config`. Add `--device cpu` or `--device mps` to override its device for that launch. [Server quickstart](getting-started.md#choose-a-model-or-device)
