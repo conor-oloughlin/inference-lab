@@ -2,7 +2,9 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from inference_lab.config import ConfigError, HubCheckpoint, LocalCheckpoint, load_config
+from inference_lab.config import (
+    ConfigError, Device, HubCheckpoint, LocalCheckpoint, Precision, load_config,
+)
 
 
 class ModelConfigTests(unittest.TestCase):
@@ -107,6 +109,37 @@ class ModelConfigTests(unittest.TestCase):
                 with self.assertRaises(ConfigError) as error:
                     load_config(self.profile)
                 self.assertIn(str(self.profile), str(error.exception))
+
+    def test_profiles_without_optional_fields_keep_defaults(self):
+        hub = self.load_model('id = "example/model"\ndevice = "cpu"')
+        self.assertEqual(hub.public_alias, "example/model")
+        self.assertIs(hub.device, Device.CPU)
+        self.assertIs(hub.precision, Precision.AUTO)
+        self.assertIsNone(hub.max_context_tokens)
+        local = self.load_model('path = "private-model-name"\ndevice = "cpu"')
+        self.assertEqual(local.public_alias, "local-model")
+
+    def test_extended_settings_are_typed(self):
+        config = self.load_model(
+            'id = "example/model"\ndevice = "mps"\nalias = "sandbox-model"\n'
+            'precision = "float16"\nmax_context_tokens = 128'
+        )
+        self.assertEqual(config.public_alias, "sandbox-model")
+        self.assertIs(config.precision, Precision.FLOAT16)
+        self.assertEqual(config.max_context_tokens, 128)
+
+    def test_invalid_optional_settings_name_the_field(self):
+        for setting, field in (
+            ('alias = "  "', "alias"),
+            ('alias = " x "', "alias"),
+            ('precision = "float64"', "precision"),
+            ('precision = "float16"', "precision"),
+            ("max_context_tokens = true", "max_context_tokens"),
+            ("max_context_tokens = 0", "max_context_tokens"),
+        ):
+            with self.subTest(setting=setting):
+                with self.assertRaisesRegex(ConfigError, rf"model\.{field}"):
+                    self.load_model(f'id = "example/model"\ndevice = "cpu"\n{setting}')
 
     def test_checked_in_example_profile(self):
         example = Path(__file__).resolve().parents[1] / "configs" / "model.example.toml"
