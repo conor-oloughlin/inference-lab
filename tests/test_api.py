@@ -8,6 +8,7 @@ from time import monotonic
 from unittest.mock import Mock, patch
 
 from fake_backend import FakeBackend
+from inference_lab.config import Device
 from inference_lab.contracts import Failure, GenerationError, GenerationRequest, ModelInfo
 
 if not all(importlib.util.find_spec(name) for name in ("fastapi", "httpx", "uvicorn")):
@@ -52,13 +53,13 @@ async def fetch(client: httpx.AsyncClient, path: str) -> httpx.Response:
     return await asyncio.wait_for(client.get(path), timeout=WAIT_LIMIT)
 
 
-def configured_app(load_backend):
+def configured_app(load_backend, *server_args):
     profile = Path(__file__).resolve().parents[1] / "configs" / "smollm2-135m.toml"
     with (
         patch("inference_lab.runtime.load_backend", side_effect=load_backend),
         patch("uvicorn.run") as serve,
     ):
-        main(["--model-config", str(profile), "--queue-capacity", "1"])
+        main(["--model-config", str(profile), "--queue-capacity", "1", *server_args])
     serve.assert_called_once()
     return serve.call_args.args[0]
 
@@ -72,6 +73,17 @@ async def collect(handle):
 
 
 class ProbeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_server_applies_device_override_to_the_loaded_profile(self):
+        load_backend = Mock(return_value=FakeBackend())
+        app = configured_app(load_backend, "--device", "cpu")
+
+        async with app.router.lifespan_context(app):
+            await wait_for_phase(app, ServingPhase.READY)
+
+        config = load_backend.call_args.args[0]
+        self.assertEqual(config.device, Device.CPU)
+        self.assertEqual(config.public_alias, "smollm2-135m")
+
     async def assert_unready(self, client):
         ready = await fetch(client, "/health/ready")
         models = await fetch(client, "/v1/models")

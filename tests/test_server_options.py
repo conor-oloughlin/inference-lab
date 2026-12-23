@@ -3,6 +3,7 @@ import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
 
+from inference_lab.config import Device
 from inference_lab.scheduler import SchedulerLimits
 from inference_lab.server import BindOptions, ServerOptions, parse_bind_options, parse_server_options
 
@@ -60,6 +61,15 @@ class ServerOptionsTests(unittest.TestCase):
                     parse_server_options([flag, value])
                 self.assertEqual(error.exception.code, 2)
                 self.assertIn(flag, output.getvalue())
+
+    def test_accepts_a_device_override_with_a_profile(self):
+        options = parse_server_options(["--model-config", "model.toml", "--device", "cpu"])
+        self.assertEqual(options.device, Device.CPU)
+
+    def test_rejects_a_device_without_a_profile(self):
+        with redirect_stderr(io.StringIO()) as output, self.assertRaises(SystemExit):
+            parse_server_options(["--device", "cpu"])
+        self.assertIn("--device requires --model-config", output.getvalue())
 
 
 if __name__ == "__main__":

@@ -1,11 +1,13 @@
 """Command-line entry point for the local inference API."""
 
 import argparse
+import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
+from inference_lab.config import Device, load_config
 from inference_lab.metrics import ServingMetrics
 from inference_lab.scheduler import InferenceScheduler, SchedulerLimits
 
@@ -30,6 +32,7 @@ class ServerOptions:
     bind: BindOptions
     model_config: Path | None
     limits: SchedulerLimits
+    device: Device | None = None
 
 
 def _add_bind_arguments(parser: argparse.ArgumentParser) -> None:
@@ -52,6 +55,7 @@ def parse_server_options(argv: Sequence[str] | None = None) -> ServerOptions:
     _add_bind_arguments(parser)
     defaults = SchedulerLimits()
     parser.add_argument("--model-config", type=Path, help="TOML profile for the model to serve.")
+    parser.add_argument("--device", choices=list(Device), type=Device, help="Override the profile device.")
     parser.add_argument(
         "--queue-capacity", type=int, default=defaults.queue_capacity,
         help="Maximum waiting requests, excluding the active slot (default: %(default)s).",
@@ -65,11 +69,14 @@ def parse_server_options(argv: Sequence[str] | None = None) -> ServerOptions:
         help="Maximum requested output tokens (default: %(default)s).",
     )
     args = parser.parse_args(argv)
+    if args.device is not None and args.model_config is None:
+        parser.error("--device requires --model-config.")
     try:
         return ServerOptions(
             bind=BindOptions(host=args.host, port=args.port),
             model_config=args.model_config,
             limits=SchedulerLimits(args.queue_capacity, args.max_prompt_tokens, args.max_output_tokens),
+            device=args.device,
         )
     except ValueError as error:
         parser.error(str(error))
@@ -80,15 +87,21 @@ def main(argv: Sequence[str] | None = None) -> None:
     import uvicorn
 
     from inference_lab.api import ServingResources, create_app
-    from inference_lab.config import load_config
     from inference_lab.runtime import load_backend
 
     metrics = ServingMetrics()
 
     def initialize(profile: Path) -> ServingResources:
-        scheduler = InferenceScheduler(load_backend(load_config(profile)), options.limits, metrics=metrics)
+        config = load_config(profile)
+        if options.device is not None:
+            config = replace(config, device=options.device)
+        scheduler = InferenceScheduler(load_backend(config), options.limits, metrics=metrics)
+        info = scheduler.model_info
+        logging.getLogger("uvicorn.error").info(
+            "Loaded model %s on %s (%s).", info.alias, info.device, info.precision,
+        )
         return ServingResources(
-            model_info=scheduler.model_info,
+            model_info=info,
             worker_available=scheduler.available,
             close=scheduler.close,
             scheduler=scheduler,

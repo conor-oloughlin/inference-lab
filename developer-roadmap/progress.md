@@ -16,7 +16,7 @@ Use one row per story. Status values are Planned, In progress, In review, Verifi
 | IL-010 | `measurement` | codex | In review | `feature/il-010-benchmark-cli`. Verified the CLI at concurrency 1 and 4 with the fake backend. [Handoff](handoffs/il-010-benchmark-cli.md). |
 | IL-011 | `measurement` | codex | In review | `feature/il-011-m2-max-baseline`. Real MPS benchmark at concurrency 1 and 4 verified. [Handoff](handoffs/il-011-m2-max-baseline.md). |
 | IL-012 | `api` | codex | In review | `feature/il-012-deterministic-ci`. 121 deterministic tests passed locally on Python 3.11. [Handoff](handoffs/il-012-deterministic-ci.md). |
-| IL-013 | `api` | Unassigned | Planned | Final MVP verification, including the browser lab quickstart. |
+| IL-013 | `api` | codex | In review | `feature/il-013-quickstart`. Verified M2 Max setup, model switch, CPU smoke, benchmarks, and browser comparison. [Handoff](handoffs/il-013-quickstart.md). |
 | IL-014 | `measurement` | codex | In review | `feature/il-014-browser-lab`. Browser smoke passed with fixture and M2 Max exports. [Handoff](handoffs/il-014-browser-lab.md). |
 
 ## Handoffs
