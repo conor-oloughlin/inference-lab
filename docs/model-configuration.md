@@ -1,34 +1,45 @@
 # Model configuration
 
-Inference Lab's configuration parser reads a TOML profile for one causal language model. It validates configuration without loading model artifacts or checking device availability. Serving and hardware checks are planned separately.
+Inference Lab reads a TOML profile for one decoder-only causal model. Use a Hugging Face repository or a local checkpoint with Transformers-compatible model, tokenizer, and safetensors files.
 
-Copy the [example profile](../configs/model.example.toml) and replace the placeholder with a model you intend to load. Choose exactly one checkpoint source.
+## Run a local completion
 
-## Hugging Face checkpoint
+Install the base package and optional runtime dependencies in the same Python environment.
 
-```toml
-[model]
-id = "organization/model"
-device = "mps"
-# revision = "commit-sha"
+```bash
+python -m pip install -e . -r requirements/runtime.txt
+python -m inference_lab.smoke configs/smollm2-135m.toml --device cpu
 ```
 
-Set `id` to a Hugging Face repository ID. If you set `revision`, the runtime will use it to select the remote revision. Pin a commit when you want others to reproduce a run.
+Both reference profiles select MPS by default. Omit `--device cpu` to try MPS on an Apple Silicon Mac with an MPS-enabled PyTorch installation. The command fails with an actionable message when MPS is unavailable. It prints the completion and its token usage, effective device, precision, and resolved revision. Use `--json` for machine-readable output.
 
-## Local checkpoint
+Run the command with [SmolLM2-135M-Instruct](../configs/smollm2-135m.toml) or [Qwen2.5-0.5B-Instruct](../configs/qwen2.5-0.5b.toml) to select the other model. The profiles pin both revisions. The first Hub load uses the network to cache model and tokenizer artifacts. Set `HF_HOME` to choose a cache location or set `HF_HUB_OFFLINE=1` to use an already-cached revision without network access. The two profiles were verified on CPU with PyTorch 2.6.0 and Transformers 4.57.6. MPS generation still needs verification on an MPS-enabled host.
+
+## Profile fields
+
+| Field | Behavior |
+| --- | --- |
+| `id` | Hugging Face model ID. Set exactly one of `id` and `path`. |
+| `path` | Local checkpoint directory. Use an absolute path or one relative to the profile file. |
+| `revision` | Optional Hugging Face revision. Pin a full commit for repeatable runs. Local profiles omit this field. |
+| `device` | Required execution device, either `cpu` or `mps`. |
+| `alias` | Optional public model identifier. Defaults to the repository ID for Hub models and `local-model` for local checkpoints. |
+| `precision` | Defaults to `auto`, which uses float32 on CPU and float16 on MPS. Explicit options are `float32` and, on MPS, `float16`. |
+| `max_context_tokens` | Optional positive context cap. The actual limit is the smaller of the cap and the supported checkpoint window. |
+| `trust_remote_code` | Omit this field or set it to `false`. Repository-supplied code stays disabled. |
+
+For a local checkpoint, a profile might look like this.
 
 ```toml
 [model]
 path = "checkpoints/my-model"
 device = "cpu"
+alias = "my-local-model"
+max_context_tokens = 2048
 ```
 
-Use an absolute path or one relative to the directory containing the profile. Omit `revision` for local checkpoints.
+The smoke command uses greedy decoding of the raw prompt. It counts the exact prompt IDs sent to the model and the IDs the model generates, including a generated end-of-sequence token. A text chunk can contain no text while the tokenizer buffers a partial word, and several tokens can contribute to one visible chunk. The configured context window includes the input and the requested new-token budget.
 
-For both sources, set `device` to `cpu` or `mps`. Omit `trust_remote_code` or set it to `false`. The MVP profile does not permit repository-supplied model code.
+## Runtime entry point
 
-## Runtime handoff
-
-Call `inference_lab.config.load_config(path)` to get a `ModelConfig`. The `source` is either a `HubCheckpoint` carrying a model ID and optional revision, or a `LocalCheckpoint` carrying an absolute path. Catch `ConfigError` and show its message when a profile is invalid.
-
-The runtime uses the configured source and device to load the checkpoint. Resolve remote IDs through the Hub so a similarly named local directory cannot select a different model. Pass `config.trust_remote_code` to the model and tokenizer loaders. Verify artifact compatibility and device availability before reporting readiness. Public model alias and the loaded model's context window are reported by server startup.
+`inference_lab.runtime.load_backend(config)` initializes the tokenizer and model from the same checkpoint before returning the backend. For a Hub checkpoint it also reports the resolved commit. Catch `ConfigError` or `ModelLoadError` to report startup failures. The backend returns the effective model identity through `model_info`. HTTP serving integrates this backend in a separate story.
