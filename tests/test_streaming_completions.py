@@ -178,9 +178,14 @@ class StreamingCompletionsTests(unittest.IsolatedAsyncioTestCase):
                 yield TextDelta("Hello", 1)
                 raise ValueError("private backend details /local/checkpoint")
 
-        async with app_client(completion_app(FailingBackend())) as client:
+        app = completion_app(FailingBackend())
+        async with app_client(app) as client:
             response = await client.post(PATH, json={**VALID_REQUEST, "stream": True, "prompt": "private prompt"})
         self.assert_stream_matches_fixture(response, "completion-failure.sse")
+        metrics = app.state.metrics.snapshot()
+        self.assertEqual(metrics.request_outcomes["backend_error"], 1)
+        self.assertEqual(metrics.request_duration_seconds.count, 1)
+        self.assertEqual(metrics.generated_tokens_total, 1)
 
     async def test_disconnect_before_headers_cancels_json_and_streaming(self):
         for stream in (True, False):
@@ -216,10 +221,16 @@ class StreamingCompletionsTests(unittest.IsolatedAsyncioTestCase):
                         await self.assert_worker_recovers(backend, client)
                     finally:
                         backend.release.set()
+                metrics = app.state.metrics.snapshot()
+                self.assertEqual(metrics.request_outcomes["cancelled"], 1)
+                self.assertEqual(metrics.request_outcomes["success"], 1)
+                self.assertEqual(metrics.request_duration_seconds.count, 2)
+                self.assertEqual(metrics.generated_tokens_total, 2)
 
     async def test_disconnect_after_first_chunk_cancels_and_releases_worker(self):
         backend = PausingBackend(after_first_chunk=True)
-        async with loopback_client(completion_app(backend)) as client:
+        app = completion_app(backend)
+        async with loopback_client(app) as client:
             try:
                 async with client.stream("POST", PATH, json=STREAM_REQUEST) as response:
                     self.assertEqual(response.status_code, 200)
@@ -230,6 +241,11 @@ class StreamingCompletionsTests(unittest.IsolatedAsyncioTestCase):
                 await self.assert_worker_recovers(backend, client)
             finally:
                 backend.release.set()
+        metrics = app.state.metrics.snapshot()
+        self.assertEqual(metrics.request_outcomes["cancelled"], 1)
+        self.assertEqual(metrics.request_outcomes["success"], 1)
+        self.assertEqual(metrics.request_duration_seconds.count, 2)
+        self.assertEqual(metrics.generated_tokens_total, 3)
 
     async def test_closed_connection_during_write_cancels_the_handle(self):
         backend = PausingBackend(after_first_chunk=True)
@@ -254,7 +270,8 @@ class StreamingCompletionsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_timeout_before_headers_returns_504_and_releases_worker(self):
         backend = PausingBackend(after_first_chunk=False)
-        async with loopback_client(completion_app(backend)) as client:
+        app = completion_app(backend)
+        async with loopback_client(app) as client:
             try:
                 with patch("inference_lab.api.completions.DEFAULT_REQUEST_TIMEOUT_SECONDS", 1):
                     response = await client.post(PATH, json=STREAM_REQUEST)
@@ -265,10 +282,15 @@ class StreamingCompletionsTests(unittest.IsolatedAsyncioTestCase):
                 await self.assert_worker_recovers(backend, client)
             finally:
                 backend.release.set()
+        metrics = app.state.metrics.snapshot()
+        self.assertEqual(metrics.request_outcomes["timeout"], 1)
+        self.assertEqual(metrics.request_outcomes["success"], 1)
+        self.assertEqual(metrics.generated_tokens_total, 2)
 
     async def test_timeout_after_first_chunk_sends_terminal_error_and_releases_worker(self):
         backend = PausingBackend(after_first_chunk=True)
-        async with loopback_client(completion_app(backend)) as client:
+        app = completion_app(backend)
+        async with loopback_client(app) as client:
             try:
                 with patch("inference_lab.api.completions.DEFAULT_REQUEST_TIMEOUT_SECONDS", 1):
                     async with client.stream("POST", PATH, json=STREAM_REQUEST) as response:
@@ -283,6 +305,11 @@ class StreamingCompletionsTests(unittest.IsolatedAsyncioTestCase):
                 await self.assert_worker_recovers(backend, client)
             finally:
                 backend.release.set()
+        metrics = app.state.metrics.snapshot()
+        self.assertEqual(metrics.request_outcomes["timeout"], 1)
+        self.assertEqual(metrics.request_outcomes["success"], 1)
+        self.assertEqual(metrics.request_duration_seconds.count, 2)
+        self.assertEqual(metrics.generated_tokens_total, 3)
 
     @unittest.skipUnless(SDK_INSTALLED, "Install the api-test extra for the SDK test.")
     async def test_sdk_stream_over_loopback(self):

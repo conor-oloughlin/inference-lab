@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+from inference_lab.metrics import ServingMetrics
 from inference_lab.scheduler import InferenceScheduler, SchedulerLimits
 
 DEFAULT_HOST = "127.0.0.1"
@@ -82,8 +83,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     from inference_lab.config import load_config
     from inference_lab.runtime import load_backend
 
+    metrics = ServingMetrics()
+
     def initialize(profile: Path) -> ServingResources:
-        scheduler = InferenceScheduler(load_backend(load_config(profile)), options.limits)
+        scheduler = InferenceScheduler(load_backend(load_config(profile)), options.limits, metrics=metrics)
         return ServingResources(
             model_info=scheduler.model_info,
             worker_available=scheduler.available,
@@ -92,7 +95,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
 
     initializer = partial(initialize, options.model_config) if options.model_config is not None else None
-    uvicorn.run(create_app(initializer), host=options.bind.host, port=options.bind.port, workers=1)
+    uvicorn.run(create_app(initializer, metrics=metrics), host=options.bind.host, port=options.bind.port, workers=1)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ from inference_lab.contracts import (
     Failure, GenerationError, GenerationEvent, ScheduledGeneration, TextDelta, Usage,
 )
 
+from .completion_metrics import FAILURE_OUTCOMES
 from .errors import GENERATION_ERRORS
 
 
@@ -78,11 +79,12 @@ class CompletionResponse(Response):
         try:
             try:
                 if self._stream:
-                    await self._write_stream(events, send)
+                    await self._write_stream(events, scope, send)
                 else:
                     response = await self._collect(events)
                     await response(scope, receive, send)
             except GenerationError as error:
+                scope["state"]["completion_outcome"] = FAILURE_OUTCOMES[error.failure]
                 await GENERATION_ERRORS[error.failure].response()(scope, receive, send)
         except ClientDisconnect:
             self._handle.cancel()
@@ -110,7 +112,7 @@ class CompletionResponse(Response):
             chunk["usage"] = None
         return chunk
 
-    async def _write_stream(self, events: AsyncIterator[GenerationEvent], send: Send) -> None:
+    async def _write_stream(self, events: AsyncIterator[GenerationEvent], scope: Scope, send: Send) -> None:
         started = False
         try:
             async for event in events:
@@ -135,4 +137,5 @@ class CompletionResponse(Response):
         except GenerationError as error:
             if not started:
                 raise
+            scope["state"]["completion_outcome"] = FAILURE_OUTCOMES[error.failure]
             await _send_event(send, GENERATION_ERRORS[error.failure].body(), final=True)

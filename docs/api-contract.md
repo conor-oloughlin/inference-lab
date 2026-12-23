@@ -8,7 +8,7 @@ The [local server](getting-started.md) implements liveness, readiness, model dis
 | `GET /health/live` | Implemented | Return HTTP 200 and `{"status":"live"}` while the HTTP process can respond. |
 | `GET /health/ready` | Implemented | Return HTTP 200 and `{"status":"ready"}` once the configured model and worker can accept work. Otherwise return HTTP 503 and `{"status":"not_ready"}`. |
 | `POST /v1/completions` | Implemented | Return one text completion as JSON or Server-Sent Events. |
-| `GET /metrics` | Planned | Expose aggregate metrics in Prometheus text format. |
+| `GET /metrics` | Implemented | Expose aggregate metrics in Prometheus text format 0.0.4, including before model readiness. |
 
 Health and discovery handlers read the current serving state without waiting for model execution. A full queue does not change readiness. When model discovery is called before readiness, it returns HTTP 503 with the `model_not_ready` error envelope defined below.
 
@@ -94,6 +94,22 @@ If a request fails before sending headers, the server returns its normal HTTP er
 | 500 | `inference_failed` | `server_error` | Model preparation or generation failed. |
 
 `param` names a request field when helpful and is otherwise null. Error messages omit prompt text, generated content, local checkpoint paths, and tracebacks. Both completion modes have a 120-second deadline measured from submission, including queue time. An HTTP disconnect signals cancellation to the scheduler. Active work retains the worker slot until inference exits and cleanup finishes.
+
+## Serving metrics
+
+`GET /metrics` returns `text/plain; version=0.0.4; charset=utf-8`. Counters and histograms start at zero for each server instance.
+
+| Metric | Type | Meaning |
+| --- | --- | --- |
+| `inference_lab_requests_total` | Counter | One outcome per completion request, including rejections and disconnects. |
+| `inference_lab_request_duration_seconds` | Histogram | Time from completion route entry through the final write or disconnect. Includes JSON and SSE. |
+| `inference_lab_queue_depth` | Gauge | Current waiting requests. The active slot is excluded. |
+| `inference_lab_queue_wait_seconds` | Histogram | Time from admission to worker dispatch. Includes immediate dispatch and excludes requests cancelled or expired before dispatch. |
+| `inference_lab_generated_tokens_total` | Counter | Backend-reported completion tokens observed by the scheduler, including partial output from failed or cancelled requests. |
+
+The eight `outcome` values are `success`, `invalid`, `model_not_found`, `not_ready`, `overloaded`, `timeout`, `cancelled`, and `backend_error`. A client disconnect before the final write counts as `cancelled`. An SSE error uses the failure category even when headers have already sent HTTP 200. Metric labels omit prompt and completion text, model aliases, and request IDs.
+
+Both histograms use inclusive bounds in seconds at `0.001`, `0.005`, `0.01`, `0.025`, `0.05`, `0.1`, `0.25`, `0.5`, `1`, `2.5`, `5`, `10`, `30`, `60`, `120`, and `+Inf`. Bucket counts, observation counts, and sums accumulate from server startup. Use histogram bucket deltas over the interval you want to measure for percentile estimates.
 
 ## SDK compatibility
 

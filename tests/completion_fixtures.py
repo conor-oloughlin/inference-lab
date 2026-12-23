@@ -8,6 +8,7 @@ import unittest
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from inference_lab.metrics import ServingMetrics
 from inference_lab.scheduler import InferenceScheduler, SchedulerLimits
 
 if not all(importlib.util.find_spec(name) for name in ("fastapi", "httpx", "uvicorn")):
@@ -25,11 +26,13 @@ VALID_REQUEST = json.loads((FIXTURES / "completion-request.json").read_text())
 
 
 def completion_app(backend, limits=None):
+    metrics = ServingMetrics()
+
     def initialize():
-        scheduler = InferenceScheduler(backend, limits or SchedulerLimits())
+        scheduler = InferenceScheduler(backend, limits or SchedulerLimits(), metrics=metrics)
         return ServingResources(scheduler.model_info, scheduler.available, scheduler.close, scheduler)
 
-    return create_app(initialize)
+    return create_app(initialize, metrics=metrics)
 
 
 async def wait_until_ready(client):
