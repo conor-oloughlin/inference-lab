@@ -1,6 +1,6 @@
 # Requirements
 
-Inference Lab serves configurable open-weight language models and measures how serving choices affect performance. The first release target is a local server on Apple Silicon. Full v1 adds verified NVIDIA support, a cloud deployment path, and a browser-based lab for comparing experiments.
+Inference Lab serves configurable open-weight language models and measures how serving choices affect performance. The first release targets a local server on Apple Silicon with a browser performance lab. Full v1 adds verified NVIDIA support, a cloud deployment path, and comparisons across hardware and batching settings.
 
 The release column indicates when each requirement first applies. All items are planned. See the [release roadmap](releases.md) for milestones and exit criteria.
 
@@ -15,7 +15,7 @@ The release column indicates when each requirement first applies. All items are 
 | R5 | Run a repeatable benchmark from the CLI against a serving endpoint. Support a fixed workload, configurable concurrency, and export of results and run metadata. | MVP | Run the same workload at two concurrency levels. Export request throughput, output token throughput, latency percentiles, time to first streamed content, and outcome counts. |
 | R6 | Select a supported execution device through configuration. Support native macOS MPS and a CPU profile for MVP, then CUDA on Linux and on Windows through WSL 2 in v1. | MVP and v1 | Run the same public API smoke suite against each documented device profile. An explicitly selected unavailable device produces an actionable startup error. |
 | R7 | Offer opt-in microbatching for compatible non-streaming requests, with a configurable batch size and dispatch window. | v1 | Tests cover dispatch by size and wait limit, correct response association, and incompatible requests. Benchmarks compare batching enabled with batch size one. |
-| R8 | Provide a browser-based performance lab that shows server metrics and compares saved benchmark runs by model, device, scheduler settings, and workload. | v1 | Load two runs from the same workload and compare throughput, latency, and outcomes side by side. Show which run settings differ. |
+| R8 | Provide a browser-based performance lab that shows local server metrics and compares saved benchmark runs. Extend v1 comparisons to cover the verified NVIDIA profiles and batching settings. | MVP and v1 | Load two exports from the same workload and compare throughput, latency, and outcomes side by side. Show which run settings differ and flag missing measurements. |
 | R9 | Package the server for a single NVIDIA GPU on a Linux cloud host, with a pinned model revision, configurable storage for model artifacts, and deployment instructions. | v1 | Follow the runbook on a cloud GPU host. Generate text through the deployed endpoint, verify readiness and metrics, and export a benchmark run. |
 
 ## Non-functional requirements

@@ -1,13 +1,13 @@
 # MVP workstreams
 
-Use one agent per workstream when working in parallel. Each [story](stories.md) has one primary workstream. Claim work and record handoffs in [progress](progress.md).
+Use one agent per workstream when working in parallel. Each [story](stories.md) has one primary workstream. Use the [pickup guide](workstream-pickup.md) for a new chat and record claims and handoffs in [progress](progress.md).
 
 | Tag | Workstream | Owned areas | Stories |
 | --- | --- | --- | --- |
 | `runtime` | Model configuration and inference | Configuration schema and example model profiles, backend interface implementation, PyTorch execution, model and device tests | IL-001, IL-003 |
 | `api` | HTTP API and integration | Shared contract draft, project scaffold and server entry point, HTTP handlers and contract tests, CI configuration, public quickstart | IL-002, IL-004, IL-005, IL-006, IL-012, IL-013 |
 | `scheduler` | Scheduling and reliability | Worker, queue and admission policy, deadlines, cancellation, scheduler tests | IL-007, IL-008 |
-| `measurement` | Metrics and benchmarking | Metric definitions and recorder, benchmark CLI and workload fixtures, exported run format, baseline report | IL-009, IL-010, IL-011 |
+| `measurement` | Metrics and benchmarking | Metric definitions and recorder, benchmark CLI and workload fixtures, exported run format, baseline report, browser lab and comparison tests | IL-009, IL-010, IL-011, IL-014 |
 
 Ownership applies to review and coordination. If a change crosses a boundary, agree on it with the owning agent before editing the same files. The API agent owns application wiring. The scheduler and API agents own adding metric calls in their components, using the recorder defined by the measurement agent.
 
@@ -26,3 +26,5 @@ Ownership applies to review and coordination. If a change crosses a boundary, ag
 - **Measurement to API and scheduler.** Provide metric names, event definitions, and recorder calls. Each component owns reporting the events it can observe directly.
 
 In the [stories](stories.md), **Contract** dependencies unblock implementation with fakes. **Integration** dependencies identify what must be available for final verification. When stories share a verification step, run it jointly once both changes are ready. Send a handoff with the story ID, changed interfaces, verification performed, and remaining work. Record decisions that change public behavior or component boundaries in [decision records](decisions/README.md).
+
+For IL-014, measurement owns the lab and its data needs. API owns mounting the built assets and wiring the aggregate metrics route. Coordinate their contract before connecting the frontend.
