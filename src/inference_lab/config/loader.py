@@ -2,23 +2,11 @@
 
 import re
 import tomllib
-from dataclasses import dataclass, field
-from enum import StrEnum
 from pathlib import Path
-from typing import Literal
 
-class Device(StrEnum):
-    CPU = "cpu"
-    MPS = "mps"
+from .models import Device, HubCheckpoint, LocalCheckpoint, ModelConfig, Precision
 
 
-class Precision(StrEnum):
-    AUTO = "auto"
-    FLOAT32 = "float32"
-    FLOAT16 = "float16"
-
-
-DEFAULT_LOCAL_ALIAS = "local-model"
 _MODEL_KEYS = {
     "id", "path", "revision", "device", "trust_remote_code",
     "alias", "precision", "max_context_tokens",
@@ -28,35 +16,6 @@ _HUB_ID = re.compile(r"(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)?[A-Za-z0-9_][A-Za-z0-9_.
 
 class ConfigError(ValueError):
     """The configuration file could not be read or contains invalid settings."""
-
-
-@dataclass(frozen=True)
-class HubCheckpoint:
-    model_id: str
-    revision: str | None = None
-
-
-@dataclass(frozen=True)
-class LocalCheckpoint:
-    path: Path
-
-
-@dataclass(frozen=True)
-class ModelConfig:
-    source: HubCheckpoint | LocalCheckpoint
-    device: Device
-    alias: str | None = None
-    precision: Precision = Precision.AUTO
-    max_context_tokens: int | None = None
-    trust_remote_code: Literal[False] = field(init=False, default=False)
-
-    @property
-    def public_alias(self) -> str:
-        if self.alias is not None:
-            return self.alias
-        if isinstance(self.source, HubCheckpoint):
-            return self.source.model_id
-        return DEFAULT_LOCAL_ALIAS
 
 
 def load_config(path: str | Path) -> ModelConfig:

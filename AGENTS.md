@@ -17,6 +17,13 @@ The initial direction includes a REST API, streaming generation, bounded request
 - Run relevant tests and checks when available. Report what ran and any limitations. Do not claim hardware support was verified unless it was tested on that hardware.
 - Preserve unrelated changes. Do not commit, push, or change remotes unless requested.
 
+## Python module organization
+
+- Give substantial classes and distinct responsibilities their own modules. Group small, closely related dataclasses, enums, and protocols when they share a purpose.
+- Organize packages around responsibilities. Avoid unnecessary nesting and arbitrary file-length limits. Split modules when their responsibilities diverge.
+- Keep package exports deliberate with explicit public imports and avoid circular dependencies. Preserve documented public interfaces during refactoring.
+- Organize tests around the behaviors they verify and share deterministic fixtures where useful.
+
 ## Coordinating work
 
 The `developer-roadmap/` directory is the shared internal workspace. Use `requirements.md` for requirements, `stories.md` for actionable stories, and `progress.md` for current ownership and status. Record meaningful design decisions and their rationale in `decisions/`.

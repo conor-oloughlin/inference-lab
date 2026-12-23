@@ -83,7 +83,7 @@ class ProbeTests(unittest.IsolatedAsyncioTestCase):
         register_time = 1760000000
         close = Mock()
         app = create_app(lambda: ServingResources(TEST_MODEL, True, close))
-        with patch("inference_lab.api.time.time", return_value=register_time):
+        with patch("inference_lab.api.state.time.time", return_value=register_time):
             async with app.router.lifespan_context(app), client_for(app) as client:
                 await wait_for_phase(app, ServingPhase.READY)
                 ready = await fetch(client, "/health/ready")
@@ -97,7 +97,7 @@ class ProbeTests(unittest.IsolatedAsyncioTestCase):
                          "created": register_time, "owned_by": "local"}
                     ],
                 })
-                with patch("inference_lab.api.time.time", return_value=register_time + 300):
+                with patch("inference_lab.api.state.time.time", return_value=register_time + 300):
                     repeat = await fetch(client, "/v1/models")
                 self.assertEqual(repeat.json(), models.json())
                 self.assertEqual(
