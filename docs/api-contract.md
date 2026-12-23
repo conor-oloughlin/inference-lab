@@ -1,16 +1,16 @@
-# MVP HTTP API draft
+# MVP HTTP API
 
-This document describes the planned local API. The server and SDK compatibility tests are future work. The examples use deterministic fixture data.
+The [local probe server](getting-started.md) implements liveness, readiness, and model discovery. The tests cover ready responses with an injected backend and worker state. The local command remains unready while runtime and scheduler wiring is pending.
 
-| Method and path | Behavior |
-| --- | --- |
-| `GET /v1/models` | List the single loaded model by its public alias. |
-| `POST /v1/completions` | Return one text completion as JSON or stream it as Server-Sent Events. |
-| `GET /health/live` | Return HTTP 200 and `{"status":"live"}` while the HTTP process can respond. |
-| `GET /health/ready` | Return HTTP 200 and `{"status":"ready"}` once the configured model and worker can accept work. Otherwise return HTTP 503 and `{"status":"not_ready"}`. |
-| `GET /metrics` | Expose aggregate metrics in Prometheus text format. |
+| Method and path | Status | Behavior |
+| --- | --- | --- |
+| `GET /v1/models` | Implemented | List the single loaded model by its public alias. |
+| `GET /health/live` | Implemented | Return HTTP 200 and `{"status":"live"}` while the HTTP process can respond. |
+| `GET /health/ready` | Implemented | Return HTTP 200 and `{"status":"ready"}` once the configured model and worker can accept work. Otherwise return HTTP 503 and `{"status":"not_ready"}`. |
+| `POST /v1/completions` | Planned | Return one text completion as JSON or stream it as Server-Sent Events. |
+| `GET /metrics` | Planned | Expose aggregate metrics in Prometheus text format. |
 
-Health and metrics handlers do not wait for model execution. A full queue does not change readiness. When model discovery is called before readiness, it returns the same 503 error envelope as completions.
+Health and discovery handlers read the current serving state without waiting for model execution. A full queue does not change readiness. When model discovery is called before readiness, it returns HTTP 503 with the `model_not_ready` error envelope defined below.
 
 The ready model list contains only public information.
 
@@ -23,7 +23,7 @@ The ready model list contains only public information.
 }
 ```
 
-## Create a completion
+## Planned completion API
 
 Send a JSON object containing the following fields.
 
