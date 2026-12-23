@@ -5,6 +5,9 @@ at two concurrency levels. The client only needs the `benchmark` install extra
 and a reachable completions endpoint. Run `python -m inference_lab.benchmark --help`
 for the CLI options.
 
+See the [Apple M2 Max baseline](baselines/m2-max-smollm2-135m.md) for measured
+concurrency 1 and 4 results, the original exports, and reproduction commands.
+
 - `--workload` takes a UTF-8 JSON object with a `name`, an ordered non-empty
   array of `prompts`, and a positive integer `max_tokens` shared by the prompts.
 - `--concurrency` sets the maximum concurrent requests and defaults to 1.
