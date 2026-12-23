@@ -1,0 +1,8 @@
+[model]
+# Replace the example ID with the Hugging Face repository you intend to load.
+id = "organization/model"
+# Pin a commit for repeatable runs.
+# revision = "commit-sha"
+# For a local checkpoint, replace id with path = "checkpoints/my-model".
+device = "cpu"
+trust_remote_code = false
