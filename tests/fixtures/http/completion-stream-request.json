@@ -1,0 +1,7 @@
+{
+  "model": "local-model",
+  "prompt": "Say hi",
+  "max_tokens": 8,
+  "stream": true,
+  "stream_options": {"include_usage": true}
+}

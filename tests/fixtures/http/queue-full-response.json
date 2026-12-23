@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "The inference queue is full. Try again later.",
+    "type": "rate_limit_error",
+    "code": "queue_full",
+    "param": null
+  }
+}

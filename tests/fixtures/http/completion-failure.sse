@@ -1,0 +1,4 @@
+data: {"id":"cmpl_example","object":"text_completion","created":1760000000,"model":"local-model","choices":[{"text":"Hello","index":0,"logprobs":null,"finish_reason":null}]}
+
+data: {"error":{"message":"Model generation failed.","type":"server_error","code":"inference_failed","param":null}}
+

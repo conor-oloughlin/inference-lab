@@ -1,0 +1,10 @@
+data: {"id":"cmpl_example","object":"text_completion","created":1760000000,"model":"local-model","choices":[{"text":"Hello","index":0,"logprobs":null,"finish_reason":null}],"usage":null}
+
+data: {"id":"cmpl_example","object":"text_completion","created":1760000000,"model":"local-model","choices":[{"text":" world","index":0,"logprobs":null,"finish_reason":null}],"usage":null}
+
+data: {"id":"cmpl_example","object":"text_completion","created":1760000000,"model":"local-model","choices":[{"text":"","index":0,"logprobs":null,"finish_reason":"stop"}],"usage":null}
+
+data: {"id":"cmpl_example","object":"text_completion","created":1760000000,"model":"local-model","choices":[],"usage":{"prompt_tokens":6,"completion_tokens":2,"total_tokens":8}}
+
+data: [DONE]
+
