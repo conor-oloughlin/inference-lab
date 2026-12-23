@@ -12,6 +12,7 @@ from inference_lab.contracts import (
 from inference_lab.scheduler import InferenceScheduler, SchedulerLimits
 
 WAIT_LIMIT = 3.0
+TIMER_DELAY = 0.02
 
 
 class RecordingBackend(FakeBackend):
@@ -39,9 +40,11 @@ class GatedBackend(RecordingBackend):
         super().__init__()
         self.started = Event()
         self.release = Event()
+        self.cancellation = None
 
     def generate(self, prompt, max_tokens, cancelled):
         if prompt == PreparedPrompt(tuple(b"active")):
+            self.cancellation = cancelled
             self.started.set()
             if not self.release.wait(WAIT_LIMIT * 2):
                 raise RuntimeError("The test did not release the worker.")
@@ -72,6 +75,11 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(GenerationError) as error:
             await self.collect(handle)
         self.assertIs(error.exception.failure, failure)
+
+    def freeze_scheduler_clock(self):
+        return self.enterContext(
+            patch("inference_lab.scheduler.worker.monotonic", return_value=monotonic())
+        )
 
     async def test_concurrent_admission_is_bounded_and_waiting_runs_in_fifo_order(self):
         backend = GatedBackend()
@@ -148,22 +156,139 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(backend.prepared, ["abc", "ab", "é", "abcd", "abc"])
         self.assertEqual(len(backend.generated), 3)
 
-    async def test_cancelled_and_expired_waiting_requests_do_not_reach_backend(self):
+    async def test_cancelled_and_expired_waiting_requests_free_capacity_before_dispatch(self):
+        clock = self.freeze_scheduler_clock()
         backend = GatedBackend()
-        worker = self.start_worker(backend, SchedulerLimits(queue_capacity=1))
+        worker = self.start_worker(backend, SchedulerLimits(queue_capacity=2))
         active = self.submit(worker, "active")
         self.addCleanup(backend.release.set)
         await self.wait_for_thread(backend.started)
+        first = self.submit(worker, "first")
         cancelled = self.submit(worker, "cancelled")
         cancelled.cancel()
         cancelled.cancel()
-        expired = self.submit(worker, "expired", deadline=0.0)
-        backend.release.set()
-        await self.collect(active)
+        deadline = clock.return_value + TIMER_DELAY
+        expired = self.submit(worker, "expired", deadline=deadline)
+        clock.return_value = deadline
         await self.assert_failure(cancelled, Failure.CANCELLED)
         await self.assert_failure(expired, Failure.TIMEOUT)
-        await self.collect(self.submit(worker, "later"))
-        self.assertEqual(backend.prepared, ["active", "later"])
+        last = self.submit(worker, "last")
+        self.assertEqual(backend.prepared, ["active"])
+        self.assertFalse(backend.cancellation.is_set())
+        backend.release.set()
+        for handle in (active, first, last):
+            await self.collect(handle)
+        self.assertEqual(backend.prepared, ["active", "first", "last"])
+
+    async def test_already_expired_request_never_reserves_the_slot(self):
+        backend = RecordingBackend()
+        worker = self.start_worker(backend, SchedulerLimits(queue_capacity=0))
+        expired = self.submit(worker, "expired", deadline=monotonic() - 1)
+        next_request = self.submit(worker, "next")
+        await self.assert_failure(expired, Failure.TIMEOUT)
+        await self.collect(next_request)
+        self.assertEqual(backend.prepared, ["next"])
+
+    async def test_admission_discards_expired_waiters_before_reporting_overload(self):
+        clock = self.freeze_scheduler_clock()
+        deadline = clock.return_value + 60
+        backend = GatedBackend()
+        worker = self.start_worker(backend, SchedulerLimits(queue_capacity=1))
+        active = self.submit(worker, "active", deadline=deadline + 1)
+        self.addCleanup(backend.release.set)
+        await self.wait_for_thread(backend.started)
+        expired = self.submit(worker, "expired", deadline=deadline)
+        clock.return_value = deadline
+        replacement = self.submit(worker, "replacement", deadline=deadline + 1)
+        await self.assert_failure(expired, Failure.TIMEOUT)
+        backend.release.set()
+        await self.collect(active)
+        await self.collect(replacement)
+        self.assertEqual(backend.prepared, ["active", "replacement"])
+
+    async def test_worker_skips_an_expired_waiter_before_its_timer_runs(self):
+        clock = self.freeze_scheduler_clock()
+        deadline = clock.return_value + 60
+        backend = GatedBackend()
+        worker = self.start_worker(backend)
+        active = self.submit(worker, "active", deadline=deadline + 1)
+        self.addCleanup(backend.release.set)
+        await self.wait_for_thread(backend.started)
+        expired = self.submit(worker, "expired", deadline=deadline)
+        replacement = self.submit(worker, "replacement", deadline=deadline + 1)
+        clock.return_value = deadline
+        backend.release.set()
+        await self.collect(active)
+        await self.assert_failure(expired, Failure.TIMEOUT)
+        await self.collect(replacement)
+        self.assertEqual(backend.prepared, ["active", "replacement"])
+
+    async def test_cancellation_during_prepare_prevents_generation(self):
+        await self.check_prepare_interruption(Failure.CANCELLED)
+
+    async def test_timeout_during_prepare_prevents_generation(self):
+        await self.check_prepare_interruption(Failure.TIMEOUT)
+
+    async def check_prepare_interruption(self, failure):
+        started = Event()
+        release = Event()
+
+        class GatedPreparationBackend(RecordingBackend):
+            def prepare(self, prompt):
+                if prompt == "active":
+                    started.set()
+                    if not release.wait(WAIT_LIMIT * 2):
+                        raise RuntimeError("The test did not release tokenization.")
+                return super().prepare(prompt)
+
+        clock = self.freeze_scheduler_clock()
+        deadline = clock.return_value + TIMER_DELAY
+        backend = GatedPreparationBackend()
+        worker = self.start_worker(backend)
+        active = self.submit(worker, "active", deadline=deadline)
+        self.addCleanup(release.set)
+        await self.wait_for_thread(started)
+        if failure is Failure.CANCELLED:
+            active.cancel()
+        else:
+            clock.return_value = deadline
+        await self.assert_failure(active, failure)
+        next_request = self.submit(worker, "next")
+        self.assertEqual(backend.prepared, [])
+        release.set()
+        await self.collect(next_request)
+        self.assertEqual(backend.prepared, ["active", "next"])
+        self.assertEqual(backend.generated, [(PreparedPrompt(tuple(b"next")), 2)])
+
+    async def test_worker_rechecks_deadline_after_prepare_and_after_generation(self):
+        clock = self.freeze_scheduler_clock()
+        first_deadline = clock.return_value + 60
+        second_deadline = first_deadline + 60
+
+        class LateBackend(RecordingBackend):
+            def prepare(self, prompt):
+                prepared = super().prepare(prompt)
+                if prompt == "late prepare":
+                    clock.return_value = first_deadline
+                return prepared
+
+            def generate(self, prompt, max_tokens, cancelled):
+                try:
+                    yield from super().generate(prompt, max_tokens, cancelled)
+                finally:
+                    if prompt == PreparedPrompt(tuple(b"late finish")):
+                        # Simulate a deadline passing in iterator cleanup before the timer runs.
+                        clock.return_value = second_deadline
+
+        backend = LateBackend()
+        worker = self.start_worker(backend)
+        late_prepare = self.submit(worker, "late prepare", deadline=first_deadline)
+        await self.assert_failure(late_prepare, Failure.TIMEOUT)
+        self.assertEqual(backend.generated, [])
+        await self.collect(self.submit(worker, "next", deadline=second_deadline))
+        late_finish = self.submit(worker, "late finish", deadline=second_deadline)
+        await self.assert_failure(late_finish, Failure.TIMEOUT)
+        await self.collect(self.submit(worker, "last", deadline=second_deadline + 1))
 
     async def test_ordered_deltas_are_delivered_before_sanitized_backend_failure(self):
         class FailingBackend(FakeBackend):
@@ -207,6 +332,12 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         ])
 
     async def test_full_result_buffer_can_be_cancelled_and_worker_waits_for_iterator(self):
+        await self.check_backpressure_recovery(Failure.CANCELLED)
+
+    async def test_full_result_buffer_times_out_and_worker_waits_for_iterator(self):
+        await self.check_backpressure_recovery(Failure.TIMEOUT)
+
+    async def check_backpressure_recovery(self, failure):
         class BackpressureBackend(RecordingBackend):
             def __init__(self):
                 super().__init__()
@@ -232,13 +363,18 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
                         raise RuntimeError("The test did not release the iterator.")
 
         backend = BackpressureBackend()
+        clock = self.freeze_scheduler_clock()
+        deadline = clock.return_value + TIMER_DELAY
         worker = self.start_worker(backend, SchedulerLimits(queue_capacity=1))
-        handle = self.submit(worker, "full", max_tokens=10)
+        handle = self.submit(worker, "full", max_tokens=10, deadline=deadline)
         self.addCleanup(backend.release.set)
         await self.wait_for_thread(backend.ninth)
         self.assertFalse(backend.tenth.is_set())
-        handle.cancel()
-        await self.assert_failure(handle, Failure.CANCELLED)
+        if failure is Failure.CANCELLED:
+            handle.cancel()
+        else:
+            clock.return_value = deadline
+        await self.assert_failure(handle, failure)
         await self.wait_for_thread(backend.unwinding)
         subsequent = self.submit(worker, "later")
         with self.assertRaises(GenerationError) as error:
@@ -249,6 +385,42 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         await self.collect(subsequent)
         self.assertEqual(backend.prepared, ["full", "later"])
 
+    async def test_active_timeout_signals_backend_and_preserves_the_first_outcome(self):
+        clock = self.freeze_scheduler_clock()
+        deadline = clock.return_value + TIMER_DELAY
+        backend = GatedBackend()
+        worker = self.start_worker(backend, SchedulerLimits(queue_capacity=1))
+        active = self.submit(worker, "active", deadline=deadline)
+        self.addCleanup(backend.release.set)
+        await self.wait_for_thread(backend.started)
+        clock.return_value = deadline
+        await self.assert_failure(active, Failure.TIMEOUT)
+        self.assertTrue(backend.cancellation.is_set())
+        next_request = self.submit(worker, "next")
+        with self.assertRaises(GenerationError) as error:
+            self.submit(worker, "still busy")
+        self.assertIs(error.exception.failure, Failure.OVERLOADED)
+        self.assertEqual(backend.prepared, ["active"])
+        backend.release.set()
+        await self.collect(next_request)
+        await self.assert_failure(active, Failure.TIMEOUT)
+        self.assertEqual(backend.prepared, ["active", "next"])
+
+    async def test_success_disarms_deadline_and_late_cancel_keeps_the_finish(self):
+        backend = GatedBackend()
+        worker = self.start_worker(backend)
+        active = self.submit(worker, "active")
+        self.addCleanup(backend.release.set)
+        await self.wait_for_thread(backend.started)
+        timer = active._deadline_timer
+        backend.release.set()
+        events = await self.collect(active)
+        await asyncio.sleep(0)
+        self.assertTrue(timer.cancelled())
+        active.cancel()
+        self.assertFalse(backend.cancellation.is_set())
+        self.assertEqual(await self.collect(active), [events[-1]])
+
     async def test_shutdown_signals_work_waits_for_exit_and_closes_backend_once(self):
         backend = GatedBackend()
         worker = self.start_worker(backend, SchedulerLimits(queue_capacity=1))
@@ -256,10 +428,13 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(backend.release.set)
         await self.wait_for_thread(backend.started)
         queued = self.submit(worker, "queued")
+        timers = (active._deadline_timer, queued._deadline_timer)
         stopping = asyncio.create_task(asyncio.to_thread(worker.close))
         try:
             await self.assert_failure(active, Failure.CANCELLED)
             await self.assert_failure(queued, Failure.CANCELLED)
+            await asyncio.sleep(0)
+            self.assertTrue(all(timer.cancelled() for timer in timers))
             self.assertFalse(stopping.done())
             self.assertFalse(backend.closed)
             with self.assertRaises(GenerationError) as error:

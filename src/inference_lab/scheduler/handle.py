@@ -11,14 +11,21 @@ _RESULT_BUFFER_SIZE = 8
 
 
 class GenerationHandle:
-    def __init__(self, discard_waiting: Callable[["GenerationHandle"], None]) -> None:
+    def __init__(self, cancel_request: Callable[["GenerationHandle"], None]) -> None:
         self.cancelled = Event()
-        self._discard_waiting = discard_waiting
+        self._cancel_request = cancel_request
         self._loop = asyncio.get_running_loop()
         self._readable = asyncio.Event()
         self._condition = Condition()
         self._deltas: deque[TextDelta] = deque()
         self._outcome: GenerationFinished | Failure | None = None
+        self._deadline_timer: asyncio.TimerHandle | None = None
+
+    def arm_deadline(self, delay: float, expire: Callable[[], None]) -> None:
+        """Schedule expiry on the consumer's loop while the request is pending."""
+        with self._condition:
+            if self._outcome is None:
+                self._deadline_timer = self._loop.call_later(delay, expire)
 
     def publish(self, delta: TextDelta) -> bool:
         """Wait on the worker thread for buffer space or cancellation."""
@@ -38,24 +45,25 @@ class GenerationHandle:
             if self._outcome is None:
                 self._set_outcome(outcome)
 
-    def abort(self, failure: Failure) -> bool:
+    def abort(self, failure: Failure) -> None:
         with self._condition:
             if self._outcome is not None:
-                return False
+                return
             self.cancelled.set()
             self._deltas.clear()
             self._set_outcome(failure)
-            return True
 
     def _set_outcome(self, outcome: GenerationFinished | Failure) -> None:
         # Terminal outcomes must get through even when the delta buffer is full.
         self._outcome = outcome
         self._condition.notify()
+        if self._deadline_timer is not None:
+            self._loop.call_soon_threadsafe(self._deadline_timer.cancel)
+            self._deadline_timer = None
         self._loop.call_soon_threadsafe(self._readable.set)
 
     def cancel(self) -> None:
-        if self.abort(Failure.CANCELLED):
-            self._discard_waiting(self)
+        self._cancel_request(self)
 
     async def __aiter__(self) -> AsyncIterator[GenerationEvent]:
         try:

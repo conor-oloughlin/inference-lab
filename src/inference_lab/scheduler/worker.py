@@ -2,6 +2,7 @@
 
 import logging
 from dataclasses import dataclass
+from functools import partial
 from threading import Condition, Thread
 from time import monotonic
 
@@ -65,9 +66,20 @@ class InferenceScheduler:
             if not self._accepting:
                 raise GenerationError(Failure.NOT_READY)
             if self._active is not None and len(self._waiting) >= self._limits.queue_capacity:
-                raise GenerationError(Failure.OVERLOADED)
-            handle = GenerationHandle(self._discard_waiting)
+                # Admission can run before the event loop delivers due timer callbacks.
+                now = monotonic()
+                for work in tuple(self._waiting.values()):
+                    if work.request.deadline <= now:
+                        self._abort(work, Failure.TIMEOUT)
+                if len(self._waiting) >= self._limits.queue_capacity:
+                    raise GenerationError(Failure.OVERLOADED)
+            handle = GenerationHandle(self._cancel)
             work = _Work(request, handle)
+            remaining = request.deadline - monotonic()
+            if remaining <= 0:
+                handle.abort(Failure.TIMEOUT)
+                return handle
+            handle.arm_deadline(remaining, partial(self._expire, work))
             if self._active is None:
                 self._active = work
                 self._condition.notify()
@@ -75,9 +87,30 @@ class InferenceScheduler:
                 self._waiting[handle] = work
             return handle
 
-    def _discard_waiting(self, handle: GenerationHandle) -> None:
+    def _expire(self, work: _Work) -> None:
         with self._condition:
-            self._waiting.pop(handle, None)
+            remaining = work.request.deadline - monotonic()
+            if remaining > 0:
+                # The event loop may wake a timer slightly before its deadline.
+                work.handle.arm_deadline(remaining, partial(self._expire, work))
+            else:
+                self._abort(work, Failure.TIMEOUT)
+
+    def _cancel(self, handle: GenerationHandle) -> None:
+        with self._condition:
+            work = self._waiting.get(handle)
+            if work is None:
+                work = self._active
+                if work is None or work.handle is not handle:
+                    return
+            self._abort(work, Failure.CANCELLED)
+
+    def _abort(self, work: _Work, failure: Failure) -> None:
+        self._waiting.pop(work.handle, None)
+        # A delayed timer should leave an elapsed deadline ahead of a later cancellation.
+        if work.request.deadline <= monotonic():
+            failure = Failure.TIMEOUT
+        work.handle.abort(failure)
 
     def stop(self) -> None:
         """Stop admission and signal queued and active work without joining the worker."""
@@ -86,11 +119,10 @@ class InferenceScheduler:
 
     def _stop(self, failure: Failure) -> None:
         self._accepting = False
-        for work in self._waiting.values():
-            work.handle.abort(failure)
-        self._waiting.clear()
+        for work in tuple(self._waiting.values()):
+            self._abort(work, failure)
         if self._active is not None:
-            self._active.handle.abort(failure)
+            self._abort(self._active, failure)
         self._condition.notify()
 
     def close(self) -> None:
@@ -109,12 +141,19 @@ class InferenceScheduler:
                 outcome = self._execute(work)
                 with self._condition:
                     # Only the worker releases the slot, after generation and iterator cleanup.
+                    if work.request.deadline <= monotonic():
+                        self._abort(work, Failure.TIMEOUT)
+                    else:
+                        work.handle.finish(outcome)
                     self._active = None
                     if outcome is Failure.NOT_READY:
                         self._stop(Failure.NOT_READY)
-                    if self._waiting:
-                        self._active = self._waiting.pop(next(iter(self._waiting)))
-                    work.handle.finish(outcome)
+                    while self._waiting:
+                        next_work = self._waiting.pop(next(iter(self._waiting)))
+                        if next_work.request.deadline > monotonic():
+                            self._active = next_work
+                            break
+                        self._abort(next_work, Failure.TIMEOUT)
         except BaseException:
             LOGGER.error("The inference worker stopped unexpectedly.")
         finally:
@@ -139,6 +178,8 @@ class InferenceScheduler:
             prompt = self._backend.prepare(request.prompt)
             if handle.cancelled.is_set():
                 return Failure.CANCELLED
+            if request.deadline <= monotonic():
+                return Failure.TIMEOUT
             prompt_tokens = prompt.prompt_tokens
             if (
                 not 1 <= prompt_tokens <= self._limits.max_prompt_tokens
