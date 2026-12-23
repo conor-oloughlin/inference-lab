@@ -1,21 +1,19 @@
-"""Non-streaming legacy text completions."""
+"""Validate and admit legacy text completions."""
 
-from asyncio import CancelledError
 from dataclasses import dataclass
 from time import monotonic, time
 from uuid import uuid4
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import Response
 
-from inference_lab.contracts import (
-    Failure, GenerationError, GenerationFinished, GenerationRequest, ScheduledGeneration, TextDelta,
-)
+from inference_lab.contracts import GenerationError, GenerationRequest
 
+from .completion_response import CompletionResponse
 from .errors import GENERATION_ERRORS, INVALID_REQUEST, MODEL_NOT_FOUND, MODEL_NOT_READY
 
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 120
-_ALLOWED_FIELDS = {"model", "prompt", "max_tokens", "stream"}
+_ALLOWED_FIELDS = {"model", "prompt", "max_tokens", "stream", "stream_options"}
 router = APIRouter()
 
 
@@ -30,6 +28,8 @@ class CompletionInput:
     model: str
     prompt: str
     max_tokens: int
+    stream: bool
+    include_usage: bool
 
 
 async def _parse_input(request: Request) -> CompletionInput:
@@ -40,12 +40,20 @@ async def _parse_input(request: Request) -> CompletionInput:
 
     if not isinstance(body, dict):
         raise InvalidCompletion()
-    if "stream_options" in body:
-        raise InvalidCompletion("stream_options")
     if body.keys() - _ALLOWED_FIELDS:
         raise InvalidCompletion()
-    if body.get("stream", False) is not False:
+    stream = body.get("stream", False)
+    if type(stream) is not bool:
         raise InvalidCompletion("stream")
+
+    include_usage = False
+    if "stream_options" in body:
+        options = body["stream_options"]
+        if not stream or not isinstance(options, dict) or options.keys() - {"include_usage"}:
+            raise InvalidCompletion("stream_options")
+        include_usage = options.get("include_usage", False)
+        if type(include_usage) is not bool:
+            raise InvalidCompletion("stream_options")
 
     model = body.get("model")
     prompt = body.get("prompt")
@@ -56,29 +64,11 @@ async def _parse_input(request: Request) -> CompletionInput:
         raise InvalidCompletion("prompt")
     if type(max_tokens) is not int or max_tokens < 1:
         raise InvalidCompletion("max_tokens")
-    return CompletionInput(model, prompt, max_tokens)
+    return CompletionInput(model, prompt, max_tokens, stream, include_usage)
 
 
-async def _collect(handle: ScheduledGeneration) -> tuple[str, GenerationFinished]:
-    pieces: list[str] = []
-    finish: GenerationFinished | None = None
-    try:
-        async for event in handle:
-            if isinstance(event, TextDelta):
-                pieces.append(event.text)
-            else:
-                finish = event
-    except CancelledError:
-        handle.cancel()
-        raise
-
-    if finish is None:
-        raise GenerationError(Failure.BACKEND)
-    return "".join(pieces), finish
-
-
-@router.post("/v1/completions")
-async def completions(request: Request) -> JSONResponse:
+@router.post("/v1/completions", responses={200: {"content": {"text/event-stream": {}}}})
+async def completions(request: Request) -> Response:
     try:
         inputs = await _parse_input(request)
     except InvalidCompletion as error:
@@ -97,19 +87,10 @@ async def completions(request: Request) -> JSONResponse:
         handle = scheduler.submit(GenerationRequest(
             request_id, inputs.prompt, inputs.max_tokens, monotonic() + DEFAULT_REQUEST_TIMEOUT_SECONDS
         ))
-        text, finish = await _collect(handle)
     except GenerationError as error:
         return GENERATION_ERRORS[error.failure].response()
 
-    return JSONResponse({
-        "id": request_id,
-        "object": "text_completion",
-        "created": created,
-        "model": model.info.alias,
-        "choices": [{"text": text, "index": 0, "logprobs": None, "finish_reason": finish.reason}],
-        "usage": {
-            "prompt_tokens": finish.usage.prompt_tokens,
-            "completion_tokens": finish.usage.completion_tokens,
-            "total_tokens": finish.usage.total_tokens,
-        },
-    })
+    return CompletionResponse(
+        handle, request_id, created, model.info.alias,
+        stream=inputs.stream, include_usage=inputs.include_usage,
+    )

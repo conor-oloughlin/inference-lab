@@ -49,6 +49,33 @@ with OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="local") as client:
     print(completion.choices[0].text)
 ```
 
+## Stream a completion
+
+Set `stream` to `true` to receive text as it becomes available. The `-N` flag tells curl to display each event as it arrives.
+
+```bash
+curl -fsSN http://127.0.0.1:8000/v1/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"smollm2-135m","prompt":"The capital of France is","max_tokens":8,"stream":true}'
+```
+
+```python
+from openai import OpenAI
+
+with OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="local") as client:
+    with client.completions.create(
+        model="smollm2-135m", prompt="The capital of France is", max_tokens=8,
+        stream=True, stream_options={"include_usage": True},
+    ) as chunks:
+        for chunk in chunks:
+            if chunk.choices:
+                print(chunk.choices[0].text, end="", flush=True)
+            if chunk.usage:
+                print(f"\n{chunk.usage.completion_tokens} output tokens")
+```
+
+The optional usage chunk arrives after the finish chunk and has an empty `choices` list. Closing the connection signals cancellation. See the [HTTP API contract](api-contract.md#streaming-completions) for stream termination and error handling.
+
 ## Serving limits
 
 | Flag | Default | What it controls |
@@ -57,7 +84,7 @@ with OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="local") as client:
 | `--max-prompt-tokens` | 2048 | Positive maximum number of prompt tokens, including special tokens. |
 | `--max-output-tokens` | 256 | Positive maximum number of requested new tokens per generation. |
 
-The prompt and requested output together must fit within the model's effective context window. The scheduler rejects requests that exceed its limits and keeps readiness healthy when the queue is full. The worker checks each request's 120-second deadline at dispatch. See the [HTTP API contract](api-contract.md) for supported fields and error codes.
+The prompt and requested output together must fit within the model's effective context window. The scheduler rejects requests that exceed its limits and keeps readiness healthy when the queue is full. Each completion has a 120-second deadline that covers waiting and generation. See the [HTTP API contract](api-contract.md) for supported fields and error codes.
 
 ## Run the API and scheduler tests
 
@@ -66,4 +93,4 @@ python -m pip install -e '.[api,api-test]'
 PYTHONPATH=src python -m unittest discover -s tests
 ```
 
-The tests use deterministic fake backends and need no GPU or model download. The SDK test starts a local listener on an ephemeral loopback port. HTTP tests require the API test dependencies.
+The tests use deterministic fake backends and need no GPU or model download. SDK and disconnect tests start a local listener on an ephemeral loopback port. HTTP tests require the API test dependencies.

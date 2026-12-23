@@ -6,7 +6,7 @@ The planned platform will expose a configurable model through an HTTP API, strea
 
 ## Project status
 
-The [local server](docs/getting-started.md) loads a model and serves JSON text completions, discovery, and health checks. Streaming and benchmarks are planned.
+The [local server](docs/getting-started.md) loads a model and serves JSON and streaming text completions, discovery, and health checks. Benchmarks are planned.
 
 ## Documentation
 

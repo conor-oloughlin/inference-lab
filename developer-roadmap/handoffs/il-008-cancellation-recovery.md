@@ -6,7 +6,7 @@
 
 - `feat/il-008-cancellation-recovery` builds on the IL-007 merge. The scheduler uses `GenerationRequest.deadline` to expire waiting requests and signal active cancellation on the consumer's event loop. Only the worker releases the active slot after backend work and iterator cleanup finish.
 - IL-005 supplies an absolute deadline in seconds using `time.monotonic()` and maps `Failure.TIMEOUT` to HTTP 504 with `request_timeout`. Once a handler has a handle, call `ScheduledGeneration.cancel()` on disconnect, including while waiting for the first result or before starting iteration. Cancellation needs no response to a disconnected client.
-- IL-006 sends the documented HTTP error before headers or one SSE error envelope after headers, then closes the failed stream without `[DONE]`. Verify with a loopback client that disconnecting before headers and after the first SSE content chunk signals cancellation and that a later request succeeds. Verify the timeout response in both phases. This HTTP check is pending until the streaming route is available.
+- IL-006 sends the documented HTTP error before headers or one SSE error envelope after headers, then closes the failed stream without `[DONE]`. Loopback checks on the IL-006 branch passed for disconnects and timeouts before headers and after the first content chunk. Each request signaled cancellation, and a subsequent completion succeeded after the worker cleaned up. See the [IL-006 handoff](il-006-streaming.md) for the HTTP evidence.
 
 ## Verification
 

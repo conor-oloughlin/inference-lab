@@ -9,9 +9,9 @@ Use one row per story. Status values are Planned, In progress, In review, Verifi
 | IL-003 | `runtime` | runtime_il003 | Verification pending | [PR #4](https://github.com/conor-oloughlin/inference-lab/pull/4). Both pinned checkpoints passed on CPU. Real MPS smoke remains pending. |
 | IL-004 | `api` | api_il004 | Verification pending | [PR #3](https://github.com/conor-oloughlin/inference-lab/pull/3). Ready-model integration verified with the pinned SmolLM2 checkpoint on arm64 CPU. Integration merge pending in [IL-007](handoffs/il-007-scheduler.md). |
 | IL-005 | `api` | codex | In review | `feat/il-005-json-completions`. SDK loopback and real CPU completion verified. [Handoff](handoffs/il-005-json-completions.md). |
-| IL-006 | `api` | Unassigned | Planned | |
+| IL-006 | `api` | codex | In review | `codex/il-006-streaming`. SSE and SDK compatibility verified. [Handoff](handoffs/il-006-streaming.md). |
 | IL-007 | `scheduler` | codex | In progress | `codex/il-007-scheduler`. 69 tests passed. CPU readiness, discovery, and scheduled generation verified. [Handoff](handoffs/il-007-scheduler.md). Merge pending. |
-| IL-008 | `scheduler` | codex | In review | [PR #8](https://github.com/conor-oloughlin/inference-lab/pull/8). Scheduler tests and real CPU cancellation passed. HTTP streaming verification pending with IL-006. [Handoff](handoffs/il-008-cancellation-recovery.md). |
+| IL-008 | `scheduler` | codex | Verification pending | [PR #8](https://github.com/conor-oloughlin/inference-lab/pull/8) merged. All four HTTP recovery checks passed on the IL-006 branch. Close after IL-006 merges. [Handoff](handoffs/il-008-cancellation-recovery.md). |
 | IL-009 | `measurement` | Unassigned | Planned | |
 | IL-010 | `measurement` | Unassigned | Planned | |
 | IL-011 | `measurement` | Unassigned | Planned | Requires M2 Max access for the baseline run. |
