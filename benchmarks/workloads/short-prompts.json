@@ -1,0 +1,22 @@
+{
+  "name": "short-prompts",
+  "max_tokens": 32,
+  "prompts": [
+    "The capital of France is",
+    "The largest planet in the solar system is",
+    "Explain how a compass works in one sentence.",
+    "List three ways to reduce food waste at home.",
+    "Continue the sequence: 2, 4, 8, 16,",
+    "Convert 90 minutes to hours.",
+    "Write a two-line poem about rain on a window.",
+    "Suggest a title for a story about a lost map.",
+    "Describe the role of yeast in making bread.",
+    "Give one example of how plants disperse their seeds.",
+    "Rewrite this in the past tense: She carries the basket.",
+    "Translate to Spanish: The library opens at nine.",
+    "Write a Python expression that returns the last item of a non-empty list named items.",
+    "Explain what a file extension tells you.",
+    "Sort these words alphabetically: kite, apple, stone, bridge.",
+    "Name two advantages of walking to a nearby shop."
+  ]
+}
