@@ -13,7 +13,7 @@ Use one row per story. Status values are Planned, In progress, In review, Verifi
 | IL-007 | `scheduler` | codex | In progress | `codex/il-007-scheduler`. 69 tests passed. CPU readiness, discovery, and scheduled generation verified. [Handoff](handoffs/il-007-scheduler.md). Merge pending. |
 | IL-008 | `scheduler` | codex | Verification pending | [PR #8](https://github.com/conor-oloughlin/inference-lab/pull/8) merged. All four HTTP recovery checks passed on the IL-006 branch. Close after IL-006 merges. [Handoff](handoffs/il-008-cancellation-recovery.md). |
 | IL-009 | `measurement` | codex | In review | `feature/il-009-serving-metrics`. 108 tests passed, including loopback SDK and cancellation checks. [Handoff](handoffs/il-009-serving-metrics.md). |
-| IL-010 | `measurement` | Unassigned | Planned | |
+| IL-010 | `measurement` | codex | In review | `feature/il-010-benchmark-cli`. Verified the CLI at concurrency 1 and 4 with the fake backend. [Handoff](handoffs/il-010-benchmark-cli.md). |
 | IL-011 | `measurement` | Unassigned | Planned | Requires M2 Max access for the baseline run. |
 | IL-012 | `api` | Unassigned | Planned | Hosted verification becomes available after the repository has a remote. |
 | IL-013 | `api` | Unassigned | Planned | Final MVP verification, including the browser lab quickstart. |

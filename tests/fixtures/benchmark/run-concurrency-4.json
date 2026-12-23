@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "model": {
+    "alias": "local-model",
+    "checkpoint_id": null,
+    "revision": null
+  },
+  "server": {
+    "hardware": null,
+    "backend": null,
+    "device": null,
+    "precision": null,
+    "software_versions": null
+  },
+  "client": {
+    "software_versions": {
+      "python": "3.13.0",
+      "httpx": "0.28.0",
+      "inference_lab": "0.1.0.dev0"
+    }
+  },
+  "workload": {
+    "name": "short-prompts",
+    "sha256": "a215c96448235200a4dd6b2242d969a1da22f51c25d62e5605769f896ac750c8",
+    "prompt_count": 16
+  },
+  "generation": {
+    "max_tokens": 32,
+    "stream": true,
+    "stream_options": {
+      "include_usage": true
+    }
+  },
+  "concurrency": 4,
+  "timeout_seconds": 130.0,
+  "warmup": {
+    "started_at": "2026-01-01T00:00:00Z",
+    "ended_at": "2026-01-01T00:00:01Z",
+    "duration_seconds": 1,
+    "outcomes": {
+      "success": 2,
+      "rejected": 0,
+      "timeout": 0,
+      "failed": 0
+    }
+  },
+  "measurement": {
+    "started_at": "2026-01-01T00:00:01Z",
+    "ended_at": "2026-01-01T00:00:05Z",
+    "duration_seconds": 4,
+    "outcomes": {
+      "success": 2,
+      "rejected": 12,
+      "timeout": 1,
+      "failed": 1
+    },
+    "request_throughput_rps": 0.5,
+    "output_throughput_tokens_per_second": null,
+    "usage_samples": 1,
+    "latency_ms": {
+      "samples": 2,
+      "p50": 125.0,
+      "p95": 250.0,
+      "p99": 250.0
+    },
+    "time_to_first_content_ms": {
+      "samples": 1,
+      "p50": 125.0,
+      "p95": 125.0,
+      "p99": 125.0
+    }
+  }
+}

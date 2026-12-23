@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "model": {
+    "alias": "local-model",
+    "checkpoint_id": "example/fixture-model",
+    "revision": "fixture-revision"
+  },
+  "server": {
+    "hardware": "fixture host",
+    "backend": "fake",
+    "device": "cpu",
+    "precision": "float32",
+    "software_versions": {
+      "inference_lab": "0.1.0.dev0"
+    }
+  },
+  "client": {
+    "software_versions": {
+      "python": "3.13.0",
+      "httpx": "0.28.0",
+      "inference_lab": "0.1.0.dev0"
+    }
+  },
+  "workload": {
+    "name": "short-prompts",
+    "sha256": "a215c96448235200a4dd6b2242d969a1da22f51c25d62e5605769f896ac750c8",
+    "prompt_count": 16
+  },
+  "generation": {
+    "max_tokens": 32,
+    "stream": true,
+    "stream_options": {
+      "include_usage": true
+    }
+  },
+  "concurrency": 1,
+  "timeout_seconds": 130.0,
+  "warmup": {
+    "started_at": "2026-01-01T00:00:00Z",
+    "ended_at": "2026-01-01T00:00:01Z",
+    "duration_seconds": 1,
+    "outcomes": {
+      "success": 2,
+      "rejected": 0,
+      "timeout": 0,
+      "failed": 0
+    }
+  },
+  "measurement": {
+    "started_at": "2026-01-01T00:00:01Z",
+    "ended_at": "2026-01-01T00:00:17Z",
+    "duration_seconds": 16,
+    "outcomes": {
+      "success": 16,
+      "rejected": 0,
+      "timeout": 0,
+      "failed": 0
+    },
+    "request_throughput_rps": 1.0,
+    "output_throughput_tokens_per_second": 2.0,
+    "usage_samples": 16,
+    "latency_ms": {
+      "samples": 16,
+      "p50": 500.0,
+      "p95": 1000.0,
+      "p99": 1000.0
+    },
+    "time_to_first_content_ms": {
+      "samples": 16,
+      "p50": 250.0,
+      "p95": 500.0,
+      "p99": 500.0
+    }
+  }
+}

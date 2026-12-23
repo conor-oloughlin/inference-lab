@@ -94,6 +94,28 @@ curl -fsS http://127.0.0.1:8000/metrics
 
 Scrape this endpoint before and after sending completions to see request outcomes, latency, queue depth and wait, and generated tokens. The [metrics reference](api-contract.md#serving-metrics) defines the measurements and units.
 
+## Run a benchmark
+
+With the server ready, install the benchmark client and run the checked-in workload
+at two concurrency levels. Use the alias returned by `GET /v1/models`.
+
+```bash
+python -m pip install -e '.[benchmark]'
+
+for concurrency in 1 4; do
+  python -m inference_lab.benchmark \
+    --endpoint http://127.0.0.1:8000/v1/completions \
+    --model smollm2-135m \
+    --workload benchmarks/workloads/short-prompts.json \
+    --concurrency "$concurrency" \
+    --output "benchmark-results/concurrency-$concurrency.json"
+done
+```
+
+Both runs make two warm-up requests before measuring the same 16 prompts. Use
+`--metadata` to capture the serving host and model revision. The
+[benchmark reference](benchmarks.md) explains the metadata file and export fields.
+
 ## Run the API and scheduler tests
 
 ```bash
