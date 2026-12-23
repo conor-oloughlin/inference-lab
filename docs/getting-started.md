@@ -116,6 +116,32 @@ Both runs make two warm-up requests before measuring the same 16 prompts. Use
 `--metadata` to capture the serving host and model revision. The
 [benchmark reference](benchmarks.md) explains the metadata file and export fields.
 
+## Open the Performance Lab
+
+Build the browser app from a repository checkout with Node.js 20.19+ on the
+20.x line or Node.js 22.12+.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+Start or restart the [local server](#start-the-local-server) from the same
+checkout and open [Performance Lab](http://127.0.0.1:8000/lab).
+**Live metrics** updates automatically. Send a completion or run a benchmark
+to see activity. If the feed goes stale or disconnects, the lab labels the last
+recorded values and retries. An idle sample can have zero queue depth and
+throughput.
+
+In **Compare runs**, choose the concurrency 1 JSON export as the **Reference
+run** and the concurrency 4 export as the **Candidate run**. The comparison
+shows results from the measured window, marks settings that changed, and labels
+unavailable values. You can use your own exports from the previous section or
+open the original [M2 Max concurrency 1](../benchmarks/baselines/m2-max-smollm2-135m/concurrency-1.json)
+and [concurrency 4](../benchmarks/baselines/m2-max-smollm2-135m/concurrency-4.json)
+files from your checkout. The lab reads files locally in the browser. Run new
+experiments with the benchmark CLI.
+
 ## Run deterministic tests
 
 From the repository root, use a clean Python 3.11 virtual environment to match GitHub Actions.
@@ -129,3 +155,12 @@ The suite covers configuration, HTTP and SDK compatibility, scheduling, metrics,
 and benchmark fixtures. It uses deterministic fakes and needs no GPU or model
 downloads. SDK and disconnect tests use an ephemeral loopback port. To exercise
 real inference, run the separate [model smoke command](model-configuration.md#run-a-local-completion).
+
+To check the browser lab, build it as above and run the frontend tests. The
+browser smoke check starts FastAPI with a deterministic backend.
+
+```sh
+npm --prefix frontend test
+(cd frontend && npx playwright install chromium)
+npm --prefix frontend run test:browser
+```

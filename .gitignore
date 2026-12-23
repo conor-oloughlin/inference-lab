@@ -27,3 +27,8 @@ benchmark-results/
 .DS_Store
 .idea/
 .vscode/
+
+# Browser lab
+/frontend/node_modules/
+/frontend/playwright-report/
+/frontend/test-results/

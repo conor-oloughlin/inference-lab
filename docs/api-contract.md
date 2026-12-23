@@ -111,6 +111,28 @@ The eight `outcome` values are `success`, `invalid`, `model_not_found`, `not_rea
 
 Both histograms use inclusive bounds in seconds at `0.001`, `0.005`, `0.01`, `0.025`, `0.05`, `0.1`, `0.25`, `0.5`, `1`, `2.5`, `5`, `10`, `30`, `60`, `120`, and `+Inf`. Bucket counts, observation counts, and sums accumulate from server startup. Use histogram bucket deltas over the interval you want to measure for percentile estimates.
 
+### Browser lab snapshot
+
+`GET /api/lab/metrics` returns an uncached JSON snapshot from the same recorder
+as `/metrics`. The feed is available before model readiness and when the
+frontend build is absent.
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Integer `1`. |
+| `instance_id` | Identity of the recorder. Changes on restart. |
+| `started_at`, `collected_at` | UTC ISO timestamps for the recorder start and sample collection. |
+| `queue_depth` | Number of requests waiting for the worker. |
+| `request_outcomes` | Cumulative request count for each outcome listed above. |
+| `generated_tokens_total` | Cumulative output tokens, including partial output from failed or cancelled work. |
+| `request_duration_seconds` | Cumulative observation `count` and `sum_seconds`. |
+
+The lab derives tokens per second and mean request latency from consecutive
+samples within the same recorder instance. At least two fresh samples are
+required. An interval with zero latency observations has no mean. Live
+latency covers all recorded outcomes. Benchmark export latency covers
+successful requests measured at the HTTP client.
+
 ## SDK compatibility
 
 Point the OpenAI Python SDK at the local `/v1` base URL and call `client.completions.create(...)` with the supported fields. Loopback tests cover JSON, successful streaming, and an error after the first streamed chunk. The contract covers the text completions subset. Chat, embeddings, and Responses are outside MVP scope.
