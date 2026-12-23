@@ -116,11 +116,16 @@ Both runs make two warm-up requests before measuring the same 16 prompts. Use
 `--metadata` to capture the serving host and model revision. The
 [benchmark reference](benchmarks.md) explains the metadata file and export fields.
 
-## Run the API and scheduler tests
+## Run deterministic tests
+
+From the repository root, use a clean Python 3.11 virtual environment to match GitHub Actions.
 
 ```bash
-python -m pip install -e '.[api,api-test]'
-PYTHONPATH=src python -m unittest discover -s tests
+python -m pip install -e '.[api,api-test,benchmark]'
+PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-The tests use deterministic fake backends and need no GPU or model download. SDK and disconnect tests start a local listener on an ephemeral loopback port. HTTP tests require the API test dependencies.
+The suite covers configuration, HTTP and SDK compatibility, scheduling, metrics,
+and benchmark fixtures. It uses deterministic fakes and needs no GPU or model
+downloads. SDK and disconnect tests use an ephemeral loopback port. To exercise
+real inference, run the separate [model smoke command](model-configuration.md#run-a-local-completion).

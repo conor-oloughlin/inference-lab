@@ -15,7 +15,7 @@ Use one row per story. Status values are Planned, In progress, In review, Verifi
 | IL-009 | `measurement` | codex | In review | `feature/il-009-serving-metrics`. 108 tests passed, including loopback SDK and cancellation checks. [Handoff](handoffs/il-009-serving-metrics.md). |
 | IL-010 | `measurement` | codex | In review | `feature/il-010-benchmark-cli`. Verified the CLI at concurrency 1 and 4 with the fake backend. [Handoff](handoffs/il-010-benchmark-cli.md). |
 | IL-011 | `measurement` | Unassigned | Planned | Requires M2 Max access for the baseline run. |
-| IL-012 | `api` | Unassigned | Planned | Hosted verification becomes available after the repository has a remote. |
+| IL-012 | `api` | codex | In review | `feature/il-012-deterministic-ci`. 121 deterministic tests passed locally on Python 3.11. [Handoff](handoffs/il-012-deterministic-ci.md). |
 | IL-013 | `api` | Unassigned | Planned | Final MVP verification, including the browser lab quickstart. |
 | IL-014 | `measurement` | Unassigned | Planned | Browser lab is part of the MVP. Starts against the metrics and export contracts. |
 
