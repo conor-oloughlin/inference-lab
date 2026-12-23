@@ -27,6 +27,28 @@ curl -i http://127.0.0.1:8000/v1/models
 
 Liveness returns HTTP 200 while the process can respond. Readiness and discovery return HTTP 503 until the model and worker are available. Discovery then lists the model by its public alias. Running `python -m inference_lab.server` without `--model-config` starts in probe-only mode.
 
+## Request a completion
+
+After readiness returns HTTP 200, use the alias from model discovery. This example uses the SmolLM2 profile.
+
+```bash
+curl -fsS http://127.0.0.1:8000/v1/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"smollm2-135m","prompt":"The capital of France is","max_tokens":8}'
+```
+
+The response includes the text and finish reason in `choices[0]` and the token counts in `usage`. To use the OpenAI Python SDK, install it in your client environment with `python -m pip install 'openai>=2.14,<3'`.
+
+```python
+from openai import OpenAI
+
+with OpenAI(base_url="http://127.0.0.1:8000/v1", api_key="local") as client:
+    completion = client.completions.create(
+        model="smollm2-135m", prompt="The capital of France is", max_tokens=8
+    )
+    print(completion.choices[0].text)
+```
+
 ## Serving limits
 
 | Flag | Default | What it controls |
@@ -35,7 +57,7 @@ Liveness returns HTTP 200 while the process can respond. Readiness and discovery
 | `--max-prompt-tokens` | 2048 | Positive maximum number of prompt tokens, including special tokens. |
 | `--max-output-tokens` | 256 | Positive maximum number of requested new tokens per generation. |
 
-The prompt and requested output together must fit within the model's effective context window. The scheduler rejects requests that exceed its limits and keeps readiness healthy when the queue is full. See the [HTTP API contract](api-contract.md) for implemented probes and planned completion endpoints.
+The prompt and requested output together must fit within the model's effective context window. The scheduler rejects requests that exceed its limits and keeps readiness healthy when the queue is full. The worker checks each request's 120-second deadline at dispatch. See the [HTTP API contract](api-contract.md) for supported fields and error codes.
 
 ## Run the API and scheduler tests
 
@@ -44,4 +66,4 @@ python -m pip install -e '.[api,api-test]'
 PYTHONPATH=src python -m unittest discover -s tests
 ```
 
-The tests use deterministic fake backends and need no GPU or model download. The base suite skips HTTP probe tests when the API test dependencies are absent.
+The tests use deterministic fake backends and need no GPU or model download. The SDK test starts a local listener on an ephemeral loopback port. HTTP tests require the API test dependencies.

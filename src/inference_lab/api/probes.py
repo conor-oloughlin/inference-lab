@@ -4,8 +4,7 @@ from http import HTTPStatus
 
 from fastapi import APIRouter, Request, Response
 
-from inference_lab.contracts import Failure
-
+from .errors import MODEL_NOT_READY
 from .state import ServingPhase
 
 NOT_READY_STATUS = "not_ready"
@@ -27,15 +26,8 @@ async def readiness(request: Request, response: Response) -> dict:
 async def models(request: Request, response: Response) -> dict:
     model = request.app.state.serving.snapshot.ready_model
     if model is None:
-        response.status_code = HTTPStatus.SERVICE_UNAVAILABLE
-        return {
-            "error": {
-                "message": "The model or inference worker is not ready.",
-                "type": "server_error",
-                "code": Failure.NOT_READY.value,
-                "param": None,
-            }
-        }
+        response.status_code = MODEL_NOT_READY.status
+        return MODEL_NOT_READY.body()
     return {
         "object": "list",
         "data": [
