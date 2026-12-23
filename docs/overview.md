@@ -2,4 +2,4 @@
 
 Inference Lab is intended to serve configurable open-weight language models and help developers compare inference performance.
 
-Planned capabilities include streaming text generation, request scheduling, performance metrics, and reproducible benchmarks. The [local probe server](getting-started.md) exposes liveness, readiness, and model discovery. Runtime and scheduler wiring are still in progress.
+The [local server](getting-started.md) loads one configured model, starts a bounded inference scheduler, and exposes liveness, readiness, and model discovery. HTTP completions, streaming, performance metrics, and reproducible benchmarks are planned.
