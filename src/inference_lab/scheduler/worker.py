@@ -7,7 +7,8 @@ from threading import Condition, Thread
 from time import monotonic
 
 from inference_lab.contracts import (
-    Backend, Failure, GenerationError, GenerationFinished, GenerationRequest, ScheduledGeneration,
+    Backend, Failure, GenerationError, GenerationFinished, GenerationRequest, MetricsRecorder,
+    ScheduledGeneration,
 )
 
 from .handle import GenerationHandle
@@ -34,14 +35,18 @@ class SchedulerLimits:
 class _Work:
     request: GenerationRequest
     handle: GenerationHandle
+    admitted_at: float
 
 
 class InferenceScheduler:
     """Own one backend from startup through worker shutdown."""
 
-    def __init__(self, backend: Backend, limits: SchedulerLimits) -> None:
+    def __init__(
+        self, backend: Backend, limits: SchedulerLimits, *, metrics: MetricsRecorder | None = None,
+    ) -> None:
         self._backend = backend
         self._limits = limits
+        self._metrics = metrics
         self._condition = Condition()
         self._accepting = True
         self._active: _Work | None = None
@@ -74,8 +79,8 @@ class InferenceScheduler:
                 if len(self._waiting) >= self._limits.queue_capacity:
                     raise GenerationError(Failure.OVERLOADED)
             handle = GenerationHandle(self._cancel)
-            work = _Work(request, handle)
-            remaining = request.deadline - monotonic()
+            work = _Work(request, handle, monotonic())
+            remaining = request.deadline - work.admitted_at
             if remaining <= 0:
                 handle.abort(Failure.TIMEOUT)
                 return handle
@@ -85,6 +90,8 @@ class InferenceScheduler:
                 self._condition.notify()
             else:
                 self._waiting[handle] = work
+                if self._metrics is not None:
+                    self._metrics.set_queue_depth(len(self._waiting))
             return handle
 
     def _expire(self, work: _Work) -> None:
@@ -106,11 +113,16 @@ class InferenceScheduler:
             self._abort(work, Failure.CANCELLED)
 
     def _abort(self, work: _Work, failure: Failure) -> None:
-        self._waiting.pop(work.handle, None)
+        self._remove_waiter(work.handle)
         # A delayed timer should leave an elapsed deadline ahead of a later cancellation.
         if work.request.deadline <= monotonic():
             failure = Failure.TIMEOUT
         work.handle.abort(failure)
+
+    def _remove_waiter(self, handle: GenerationHandle) -> None:
+        work = self._waiting.pop(handle, None)
+        if work is not None and self._metrics is not None:
+            self._metrics.set_queue_depth(len(self._waiting))
 
     def stop(self) -> None:
         """Stop admission and signal queued and active work without joining the worker."""
@@ -149,7 +161,8 @@ class InferenceScheduler:
                     if outcome is Failure.NOT_READY:
                         self._stop(Failure.NOT_READY)
                     while self._waiting:
-                        next_work = self._waiting.pop(next(iter(self._waiting)))
+                        next_work = self._waiting[next(iter(self._waiting))]
+                        self._remove_waiter(next_work.handle)
                         if next_work.request.deadline > monotonic():
                             self._active = next_work
                             break
@@ -166,8 +179,11 @@ class InferenceScheduler:
         request, handle = work.request, work.handle
         if handle.cancelled.is_set():
             return Failure.CANCELLED
-        if request.deadline <= monotonic():
+        dispatched_at = monotonic()
+        if request.deadline <= dispatched_at:
             return Failure.TIMEOUT
+        if self._metrics is not None:
+            self._metrics.record_queue_wait(dispatched_at - work.admitted_at)
         if (
             type(request.max_tokens) is not int
             or not 1 <= request.max_tokens <= self._limits.max_output_tokens
@@ -188,8 +204,16 @@ class InferenceScheduler:
                 return Failure.TOKEN_LIMIT
 
             events = self._backend.generate(prompt, request.max_tokens, handle.cancelled)
+            observed_tokens = 0
             try:
                 for event in events:
+                    if self._metrics is not None:
+                        # Count backend work even when a full buffer or disconnect prevents delivery.
+                        tokens = (event.usage.completion_tokens if isinstance(event, GenerationFinished)
+                                  else event.completion_tokens)
+                        if tokens > observed_tokens:
+                            self._metrics.record_generated_tokens(tokens - observed_tokens)
+                            observed_tokens = tokens
                     if isinstance(event, GenerationFinished):
                         return event
                     if not handle.publish(event):

@@ -86,6 +86,14 @@ The optional usage chunk arrives after the finish chunk and has an empty `choice
 
 The prompt and requested output together must fit within the model's effective context window. The scheduler rejects requests that exceed its limits and keeps readiness healthy when the queue is full. Each completion has a 120-second deadline that covers waiting and generation. See the [HTTP API contract](api-contract.md) for supported fields and error codes.
 
+## Inspect serving metrics
+
+```sh
+curl -fsS http://127.0.0.1:8000/metrics
+```
+
+Scrape this endpoint before and after sending completions to see request outcomes, latency, queue depth and wait, and generated tokens. The [metrics reference](api-contract.md#serving-metrics) defines the measurements and units.
+
 ## Run the API and scheduler tests
 
 ```bash

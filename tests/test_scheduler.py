@@ -9,6 +9,7 @@ from inference_lab.contracts import (
     Failure, GenerationError, GenerationFinished, GenerationRequest, ModelInfo,
     PreparedPrompt, TextDelta, Usage,
 )
+from inference_lab.metrics import ServingMetrics
 from inference_lab.scheduler import InferenceScheduler, SchedulerLimits
 
 WAIT_LIMIT = 3.0
@@ -52,8 +53,8 @@ class GatedBackend(RecordingBackend):
 
 
 class SchedulerTests(unittest.IsolatedAsyncioTestCase):
-    def start_worker(self, backend, limits=SchedulerLimits()):
-        worker = InferenceScheduler(backend, limits)
+    def start_worker(self, backend, limits=SchedulerLimits(), *, metrics=None):
+        worker = InferenceScheduler(backend, limits, metrics=metrics)
         self.addAsyncCleanup(asyncio.to_thread, worker.close)
         return worker
 
@@ -159,19 +160,24 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
     async def test_cancelled_and_expired_waiting_requests_free_capacity_before_dispatch(self):
         clock = self.freeze_scheduler_clock()
         backend = GatedBackend()
-        worker = self.start_worker(backend, SchedulerLimits(queue_capacity=2))
+        metrics = ServingMetrics()
+        worker = self.start_worker(backend, SchedulerLimits(queue_capacity=2), metrics=metrics)
         active = self.submit(worker, "active")
         self.addCleanup(backend.release.set)
         await self.wait_for_thread(backend.started)
         first = self.submit(worker, "first")
         cancelled = self.submit(worker, "cancelled")
+        self.assertEqual(metrics.snapshot().queue_depth, 2)
         cancelled.cancel()
         cancelled.cancel()
+        self.assertEqual(metrics.snapshot().queue_depth, 1)
         deadline = clock.return_value + TIMER_DELAY
         expired = self.submit(worker, "expired", deadline=deadline)
         clock.return_value = deadline
         await self.assert_failure(cancelled, Failure.CANCELLED)
         await self.assert_failure(expired, Failure.TIMEOUT)
+        self.assertEqual(metrics.snapshot().queue_depth, 1)
+        self.assertEqual(metrics.snapshot().queue_wait_seconds.count, 1)
         last = self.submit(worker, "last")
         self.assertEqual(backend.prepared, ["active"])
         self.assertFalse(backend.cancellation.is_set())
@@ -179,6 +185,9 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         for handle in (active, first, last):
             await self.collect(handle)
         self.assertEqual(backend.prepared, ["active", "first", "last"])
+        snapshot = metrics.snapshot()
+        self.assertEqual(snapshot.queue_depth, 0)
+        self.assertEqual(snapshot.queue_wait_seconds.count, 3)
 
     async def test_already_expired_request_never_reserves_the_slot(self):
         backend = RecordingBackend()
@@ -423,16 +432,20 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_shutdown_signals_work_waits_for_exit_and_closes_backend_once(self):
         backend = GatedBackend()
-        worker = self.start_worker(backend, SchedulerLimits(queue_capacity=1))
+        metrics = ServingMetrics()
+        worker = self.start_worker(backend, SchedulerLimits(queue_capacity=1), metrics=metrics)
         active = self.submit(worker, "active")
         self.addCleanup(backend.release.set)
         await self.wait_for_thread(backend.started)
         queued = self.submit(worker, "queued")
+        self.assertEqual(metrics.snapshot().queue_depth, 1)
         timers = (active._deadline_timer, queued._deadline_timer)
         stopping = asyncio.create_task(asyncio.to_thread(worker.close))
         try:
             await self.assert_failure(active, Failure.CANCELLED)
             await self.assert_failure(queued, Failure.CANCELLED)
+            self.assertEqual(metrics.snapshot().queue_depth, 0)
+            self.assertEqual(metrics.snapshot().queue_wait_seconds.count, 1)
             await asyncio.sleep(0)
             self.assertTrue(all(timer.cancelled() for timer in timers))
             self.assertFalse(stopping.done())

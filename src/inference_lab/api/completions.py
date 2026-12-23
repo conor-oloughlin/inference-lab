@@ -9,12 +9,13 @@ from fastapi.responses import Response
 
 from inference_lab.contracts import GenerationError, GenerationRequest
 
+from .completion_metrics import FAILURE_OUTCOMES, CompletionMetricsRoute
 from .completion_response import CompletionResponse
 from .errors import GENERATION_ERRORS, INVALID_REQUEST, MODEL_NOT_FOUND, MODEL_NOT_READY
 
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 120
 _ALLOWED_FIELDS = {"model", "prompt", "max_tokens", "stream", "stream_options"}
-router = APIRouter()
+router = APIRouter(route_class=CompletionMetricsRoute)
 
 
 class InvalidCompletion(ValueError):
@@ -72,13 +73,16 @@ async def completions(request: Request) -> Response:
     try:
         inputs = await _parse_input(request)
     except InvalidCompletion as error:
+        request.state.completion_outcome = "invalid"
         return INVALID_REQUEST.response(error.param)
 
     snapshot = request.app.state.serving.snapshot
     model, scheduler = snapshot.ready_model, snapshot.scheduler
     if model is None or scheduler is None:
+        request.state.completion_outcome = "not_ready"
         return MODEL_NOT_READY.response()
     if inputs.model != model.info.alias:
+        request.state.completion_outcome = "model_not_found"
         return MODEL_NOT_FOUND.response("model")
 
     request_id = f"cmpl_{uuid4().hex}"
@@ -88,6 +92,7 @@ async def completions(request: Request) -> Response:
             request_id, inputs.prompt, inputs.max_tokens, monotonic() + DEFAULT_REQUEST_TIMEOUT_SECONDS
         ))
     except GenerationError as error:
+        request.state.completion_outcome = FAILURE_OUTCOMES[error.failure]
         return GENERATION_ERRORS[error.failure].response()
 
     return CompletionResponse(

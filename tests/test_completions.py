@@ -158,11 +158,16 @@ class CompletionTests(unittest.IsolatedAsyncioTestCase):
                 yield TextDelta("private-output", 1)
                 raise ValueError("private-exception /private/checkpoint")
 
-        async with app_client(completion_app(FailingBackend())) as client:
+        app = completion_app(FailingBackend())
+        async with app_client(app) as client:
             with self.assertLogs(level="INFO") as logs:
                 response = await client.post(PATH, json={**VALID_REQUEST, "prompt": "private-prompt"})
 
         self.assert_error(response, 500, "inference_failed", "server_error")
+        metrics = app.state.metrics.snapshot()
+        self.assertEqual(metrics.request_outcomes["backend_error"], 1)
+        self.assertEqual(metrics.request_duration_seconds.count, 1)
+        self.assertEqual(metrics.generated_tokens_total, 1)
         for secret in ("private-prompt", "private-output", "private-exception", "/private/checkpoint"):
             self.assertNotIn(secret, response.text)
             self.assertNotIn(secret, "\n".join(logs.output))

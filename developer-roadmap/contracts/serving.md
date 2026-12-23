@@ -34,10 +34,20 @@ Define metric names and histogram buckets in the measurement workstream. Keep th
 | --- | --- | --- |
 | Request outcome and latency | API | Once per completion request, including rejected and disconnected requests. Measure monotonic time from handler entry through final response or stream termination. |
 | Queue depth | Scheduler | On queue changes. Count waiting entries and exclude active work. |
-| Queue wait | Scheduler | When a request leaves the queue to execute. Measure time from admission to dispatch. |
+| Queue wait | Scheduler | When the worker starts a request, including immediate dispatch. Measure time from admission to dispatch. |
 | Generated tokens | Scheduler | Count deltas in backend-reported cumulative completion tokens. Include observed tokens from failed or cancelled execution and reconcile a successful run with its final usage. |
 
 Use only enumerated, bounded outcome labels. Do not use request IDs, raw prompts, completion text, paths, or any other unbounded request fields as labels.
+
+`ServingMetrics.snapshot()` returns an immutable `MetricsSnapshot` in
+`inference_lab.metrics`. Version 1 includes the recorder instance ID, UTC
+`started_at` and `collected_at` timestamps, `request_outcomes`, `queue_depth`,
+`generated_tokens_total`, `request_duration_seconds`, and `queue_wait_seconds`.
+Each histogram contains a count, a sum in seconds, and inclusive cumulative
+buckets. The final bucket uses `None` as its upper bound and contains all
+observations. Outcomes and histograms accumulate from `started_at`. Compare
+deltas within the same `instance_id` for shorter windows. The Prometheus name
+and label contract is in the [HTTP reference](../../docs/api-contract.md#serving-metrics).
 
 ## Local verification and handoffs
 

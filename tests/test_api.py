@@ -189,6 +189,9 @@ class ProbeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(await asyncio.to_thread(loading.wait, WAIT_LIMIT))
                 self.assertEqual((await fetch(client, "/health/live")).status_code, 200)
                 await self.assert_unready(client)
+                metrics = await fetch(client, "/metrics")
+                self.assertEqual(metrics.status_code, 200)
+                self.assertIn("inference_lab_queue_depth 0\n", metrics.text)
             finally:
                 finish_load.set()
 
@@ -199,9 +202,15 @@ class ProbeTests(unittest.IsolatedAsyncioTestCase):
             try:
                 self.assertTrue(await asyncio.to_thread(work_started.wait, WAIT_LIMIT))
                 waiting = submit(scheduler, "waiting")
-                with self.assertRaises(GenerationError) as error:
-                    submit(scheduler, "overload")
-                self.assertIs(error.exception.failure, Failure.OVERLOADED)
+                metrics = await fetch(client, "/metrics")
+                self.assertIn("inference_lab_queue_depth 1\n", metrics.text)
+                self.assertIn("inference_lab_queue_wait_seconds_count 1\n", metrics.text)
+                overload = await asyncio.wait_for(client.post("/v1/completions", json={
+                    "model": backend.model_info.alias, "prompt": "overload", "max_tokens": 2,
+                }), WAIT_LIMIT)
+                self.assertEqual(overload.status_code, 429)
+                metrics = await fetch(client, "/metrics")
+                self.assertIn('inference_lab_requests_total{outcome="overloaded"} 1\n', metrics.text)
                 self.assertEqual((await fetch(client, "/health/live")).status_code, 200)
                 self.assertEqual((await fetch(client, "/health/ready")).status_code, 200)
                 discovery = await fetch(client, "/v1/models")
@@ -212,6 +221,10 @@ class ProbeTests(unittest.IsolatedAsyncioTestCase):
 
             await asyncio.wait_for(collect(active), WAIT_LIMIT)
             await asyncio.wait_for(collect(waiting), WAIT_LIMIT)
+            metrics = await fetch(client, "/metrics")
+            self.assertIn("inference_lab_queue_depth 0\n", metrics.text)
+            self.assertIn("inference_lab_queue_wait_seconds_count 2\n", metrics.text)
+            self.assertIn("inference_lab_generated_tokens_total 4\n", metrics.text)
         self.assertTrue(backend.closed)
 
     async def test_configured_server_becomes_unready_when_worker_loses_backend(self):
