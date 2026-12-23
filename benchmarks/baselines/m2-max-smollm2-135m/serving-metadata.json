@@ -1,0 +1,21 @@
+{
+  "checkpoint_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "hardware": "Apple M2 Max (12-core CPU, 30-core GPU, 32 GB unified memory)",
+  "backend": "PyTorch Transformers",
+  "device": "mps",
+  "precision": "float16",
+  "software_versions": {
+    "macos": "14.6.1",
+    "macos_build": "23G93",
+    "python": "3.11.5",
+    "torch": "2.7.1",
+    "transformers": "4.57.6",
+    "huggingface-hub": "0.36.2",
+    "safetensors": "0.8.0",
+    "fastapi": "0.168.4",
+    "starlette": "1.11.2",
+    "uvicorn": "0.58.0",
+    "inference-lab": "0.1.0.dev0"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "model": {
+    "alias": "smollm2-135m",
+    "checkpoint_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac"
+  },
+  "server": {
+    "hardware": "Apple M2 Max (12-core CPU, 30-core GPU, 32 GB unified memory)",
+    "backend": "PyTorch Transformers",
+    "device": "mps",
+    "precision": "float16",
+    "software_versions": {
+      "macos": "14.6.1",
+      "macos_build": "23G93",
+      "python": "3.11.5",
+      "torch": "2.7.1",
+      "transformers": "4.57.6",
+      "huggingface-hub": "0.36.2",
+      "safetensors": "0.8.0",
+      "fastapi": "0.168.4",
+      "starlette": "1.11.2",
+      "uvicorn": "0.58.0",
+      "inference-lab": "0.1.0.dev0"
+    }
+  },
+  "client": {
+    "software_versions": {
+      "python": "3.11.5",
+      "httpx": "0.29.0",
+      "inference_lab": "0.1.0.dev0"
+    }
+  },
+  "workload": {
+    "name": "short-prompts",
+    "sha256": "a215c96448235200a4dd6b2242d969a1da22f51c25d62e5605769f896ac750c8",
+    "prompt_count": 16
+  },
+  "generation": {
+    "max_tokens": 32,
+    "stream": true,
+    "stream_options": {
+      "include_usage": true
+    }
+  },
+  "concurrency": 1,
+  "timeout_seconds": 130.0,
+  "warmup": {
+    "started_at": "2026-12-23T18:10:13.604334Z",
+    "ended_at": "2026-12-23T18:10:17.454122Z",
+    "duration_seconds": 3.8495908747427166,
+    "outcomes": {
+      "success": 2,
+      "rejected": 0,
+      "timeout": 0,
+      "failed": 0
+    }
+  },
+  "measurement": {
+    "started_at": "2026-12-23T18:10:17.454142Z",
+    "ended_at": "2026-12-23T18:10:32.186649Z",
+    "duration_seconds": 14.732272959314287,
+    "outcomes": {
+      "success": 16,
+      "rejected": 0,
+      "timeout": 0,
+      "failed": 0
+    },
+    "request_throughput_rps": 1.086051014951105,
+    "output_throughput_tokens_per_second": 19.413161892251,
+    "usage_samples": 16,
+    "latency_ms": {
+      "samples": 16,
+      "p50": 1206.4536660909653,
+      "p95": 1717.3999170772731,
+      "p99": 1717.3999170772731
+    },
+    "time_to_first_content_ms": {
+      "samples": 9,
+      "p50": 88.93783390522003,
+      "p95": 177.6109579950571,
+      "p99": 177.6109579950571
+    }
+  }
+}
