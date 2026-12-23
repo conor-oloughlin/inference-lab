@@ -1,0 +1,56 @@
+# HELP inference_lab_requests_total Completion requests by outcome.
+# TYPE inference_lab_requests_total counter
+inference_lab_requests_total{outcome="success"} 18
+inference_lab_requests_total{outcome="invalid"} 0
+inference_lab_requests_total{outcome="model_not_found"} 0
+inference_lab_requests_total{outcome="not_ready"} 0
+inference_lab_requests_total{outcome="overloaded"} 0
+inference_lab_requests_total{outcome="timeout"} 0
+inference_lab_requests_total{outcome="cancelled"} 0
+inference_lab_requests_total{outcome="backend_error"} 0
+# HELP inference_lab_queue_depth Requests waiting for the inference worker.
+# TYPE inference_lab_queue_depth gauge
+inference_lab_queue_depth 0
+# HELP inference_lab_generated_tokens_total Completion tokens observed by the scheduler.
+# TYPE inference_lab_generated_tokens_total counter
+inference_lab_generated_tokens_total 350
+# HELP inference_lab_request_duration_seconds Duration of completion requests.
+# TYPE inference_lab_request_duration_seconds histogram
+inference_lab_request_duration_seconds_bucket{le="0.001"} 0
+inference_lab_request_duration_seconds_bucket{le="0.005"} 0
+inference_lab_request_duration_seconds_bucket{le="0.01"} 0
+inference_lab_request_duration_seconds_bucket{le="0.025"} 0
+inference_lab_request_duration_seconds_bucket{le="0.05"} 0
+inference_lab_request_duration_seconds_bucket{le="0.1"} 2
+inference_lab_request_duration_seconds_bucket{le="0.25"} 7
+inference_lab_request_duration_seconds_bucket{le="0.5"} 7
+inference_lab_request_duration_seconds_bucket{le="1"} 7
+inference_lab_request_duration_seconds_bucket{le="2.5"} 18
+inference_lab_request_duration_seconds_bucket{le="5"} 18
+inference_lab_request_duration_seconds_bucket{le="10"} 18
+inference_lab_request_duration_seconds_bucket{le="30"} 18
+inference_lab_request_duration_seconds_bucket{le="60"} 18
+inference_lab_request_duration_seconds_bucket{le="120"} 18
+inference_lab_request_duration_seconds_bucket{le="+Inf"} 18
+inference_lab_request_duration_seconds_sum 18.266833123750985
+inference_lab_request_duration_seconds_count 18
+# HELP inference_lab_queue_wait_seconds Time from admission to worker dispatch.
+# TYPE inference_lab_queue_wait_seconds histogram
+inference_lab_queue_wait_seconds_bucket{le="0.001"} 18
+inference_lab_queue_wait_seconds_bucket{le="0.005"} 18
+inference_lab_queue_wait_seconds_bucket{le="0.01"} 18
+inference_lab_queue_wait_seconds_bucket{le="0.025"} 18
+inference_lab_queue_wait_seconds_bucket{le="0.05"} 18
+inference_lab_queue_wait_seconds_bucket{le="0.1"} 18
+inference_lab_queue_wait_seconds_bucket{le="0.25"} 18
+inference_lab_queue_wait_seconds_bucket{le="0.5"} 18
+inference_lab_queue_wait_seconds_bucket{le="1"} 18
+inference_lab_queue_wait_seconds_bucket{le="2.5"} 18
+inference_lab_queue_wait_seconds_bucket{le="5"} 18
+inference_lab_queue_wait_seconds_bucket{le="10"} 18
+inference_lab_queue_wait_seconds_bucket{le="30"} 18
+inference_lab_queue_wait_seconds_bucket{le="60"} 18
+inference_lab_queue_wait_seconds_bucket{le="120"} 18
+inference_lab_queue_wait_seconds_bucket{le="+Inf"} 18
+inference_lab_queue_wait_seconds_sum 0.0009512491524219513
+inference_lab_queue_wait_seconds_count 18
