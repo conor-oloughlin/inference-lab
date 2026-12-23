@@ -21,6 +21,8 @@ The initial direction includes a REST API, streaming generation, bounded request
 
 The `developer-roadmap/` directory is the shared internal workspace. Use `requirements.md` for requirements, `stories.md` for actionable stories, and `progress.md` for current ownership and status. Record meaningful design decisions and their rationale in `decisions/`.
 
+When joining a workstream in a new chat, start with the [workstream pickup guide](developer-roadmap/workstream-pickup.md). Check current branches and PRs before choosing the next eligible story.
+
 Before starting a story, check its status and dependencies. Record the story ID, owner or agent identifier, and status in the progress file. Coordinate overlapping edits before working on the same files. Update progress when work starts, is blocked, or finishes. Include verification and remaining work when handing off. Keep status updates concise and avoid marking work complete until acceptance criteria are met.
 
 ## Documentation

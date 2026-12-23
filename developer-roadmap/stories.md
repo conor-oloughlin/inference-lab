@@ -93,6 +93,7 @@ As a developer operating the server, I want aggregate metrics so I can distingui
 - Expose request outcomes, request latency, queue depth and wait, and generated token counts through the documented metrics endpoint.
 - Verify metric changes for success, overload, cancellation, and backend failure. Verify the endpoint responds while fake generation is active.
 - Metric labels contain bounded categories and exclude prompts, completion text, and request IDs.
+- Provide the same recorder data through a typed snapshot for IL-014. Define counter and gauge semantics, units, collection time, and the sample window for any reported latency percentiles. Keep the Prometheus endpoint and browser view backed by the same recorder.
 
 ## IL-010 Run and export a reproducible benchmark
 
@@ -102,7 +103,7 @@ As a developer testing serving performance, I want to load a fixed workload and 
 
 - The CLI accepts an endpoint, a checked-in workload, and a concurrency setting. It separates warm-up requests from the measured run.
 - Results include request and output-token throughput, latency percentiles, time to first non-empty streamed content, and outcome counts. Report token throughput from server usage counts and identify unavailable values explicitly.
-- Export model and revision, hardware, device and precision, software versions where available, workload and generation settings, concurrency, and measurement windows. Allow externally supplied metadata for runs against another host.
+- Export versioned JSON with model and revision, hardware, device and precision, software versions where available, workload and generation settings, concurrency, and measurement windows. Include a stable schema version, documented metric units, and test fixtures shared with IL-014. Allow externally supplied metadata for runs against another host.
 - Use an HTTP fixture to verify successful, rejected, timed-out, and failed requests are accounted for and stream timing starts from the request.
 
 ## IL-011 Record the M2 Max baseline
@@ -127,10 +128,41 @@ As a contributor, I want a fast CI check so I can change one component without r
 
 ## IL-013 Follow the local quickstart end to end
 
-**Workstream** `api` · **Requirements** R1, R2, R5, R6, NFR9 · **Depends on** IL-003 through IL-012 for release verification
+**Workstream** `api` · **Requirements** R1, R2, R5, R6, R8, NFR9 · **Depends on** IL-003 through IL-012 and IL-014 for release verification
 
 As a first-time user, I want a quickstart that takes me from installation to my first benchmark without needing project context.
 
-- Document setup for Apple Silicon and CPU, the two model profiles, JSON and streaming examples, the supported SDK calls, and the benchmark commands.
+- Document setup for Apple Silicon and CPU, the two model profiles, JSON and streaming examples, the supported SDK calls, the benchmark commands, and how to open the browser lab and compare two runs.
 - Follow the guide on the M2 Max, switch models by restarting with the second profile, and verify discovery reflects the change. Run the real-model CPU smoke check.
 - Link the baseline and record the tested platform, model revisions, and known API and hardware limitations. Confirm the MVP exit criteria against actual results.
+
+## IL-014 Inspect performance and compare runs in a browser
+
+**Workstream** `measurement` · **Requirements** R8, NFR5, NFR9 · **Depends on** the IL-009 metrics and IL-010 export contracts. Integrate with IL-009, IL-010, and the API's static asset serving.
+
+As a developer evaluating the local inference server, I want to see live serving metrics and compare saved benchmark runs so I can understand changes in responsiveness and throughput.
+
+- Open the lab from the local server and view recent queue depth, request outcomes, latency, and throughput from aggregate metrics. Distinguish a disconnected or stale source from valid zero measurements.
+- Open two versioned benchmark exports in the browser. Compare latency, throughput, and outcome counts with model, device, precision, and workload settings visible. Flag differences and unavailable measurements. Reject malformed or unsupported files with an actionable message.
+- Keep imported files local to the browser. The benchmark CLI remains the way to start an experiment during MVP. Use fixtures for a browser smoke test and show how to compare the IL-011 baseline exports in the quickstart.
+### Technical design
+
+| Layer | Implementation |
+| --- | --- |
+| Browser app | One React and TypeScript page built with Vite. Use Recharts for the live time series and accessible tables for exact values and run comparisons. Keep the frontend and its lockfile together under a dedicated directory. |
+| Serving | Proposed routes are `/lab` for the built assets and `GET /api/lab/metrics` for the JSON feed. FastAPI owns the mount and serves both from the same origin. Keep headless inference usable when no frontend build is installed. Node is used for the frontend build and tests. |
+| Live data | Read snapshots from the IL-009 recorder. Include a schema version, server collection time, instance identity, queue depth, and cumulative request outcome and output-token counters. Include latency summaries only when the recorder has a defined window and units. Missing values are explicit. |
+| Benchmark data | Read IL-010 JSON exports through the browser file picker. Validate each against the supported schema version before rendering. Show model revision, effective device and precision, workload identity, concurrency, generation settings, and measurement window next to the results. No server upload or persistent browser storage is needed for MVP. |
+
+Use a typed client module for the endpoint and snapshot parser, and a separate import parser for the benchmark schema. Keep the poll interval and retained sample count in one typed settings object. Derive rates from counter deltas over elapsed sample time and reset the series on a server restart or counter reset. A missing sample should appear as a gap or stale state. Use shared metric units and display names so the chart and table agree.
+
+For comparison, align equivalent metrics with common units and flag differences in run settings. Show percentage changes only when both values are present and the reference value is nonzero. This lets reviewers distinguish an observed performance difference from a change in workload or configuration.
+
+See [Vite build output](https://vite.dev/guide/build.html), [Recharts](https://recharts.github.io/), and [FastAPI static files](https://fastapi.tiangolo.com/tutorial/static-files/).
+
+### Verification and handoff
+
+- Unit-test JSON import, outcome and unit mapping, comparison deltas, and counter resets using shared fixtures. Cover invalid or newer schemas, missing values, and a zero reference value.
+- Test the snapshot route against a deterministic recorder and verify the route and the Prometheus endpoint report the same underlying counts.
+- Run a browser smoke test against the built app. Verify it opens at `/lab`, renders live samples from a fixture server, refreshes out-of-date data, and compares two exports without submitting their contents to the server.
+- Measurement owns the UI, metrics snapshot contract, and benchmark import fixtures. API owns the route and static asset integration. Record the build and launch commands, schema versions, and smoke results for IL-013.
