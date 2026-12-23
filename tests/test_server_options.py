@@ -1,8 +1,10 @@
 import io
 import unittest
 from contextlib import redirect_stderr
+from pathlib import Path
 
-from inference_lab.server import BindOptions, parse_bind_options
+from inference_lab.scheduler import SchedulerLimits
+from inference_lab.server import BindOptions, ServerOptions, parse_bind_options, parse_server_options
 
 
 class BindOptionsTests(unittest.TestCase):
@@ -30,6 +32,34 @@ class BindOptionsTests(unittest.TestCase):
                     parse_bind_options(["--host", host])
                 self.assertEqual(error.exception.code, 2)
                 self.assertIn("Host", output.getvalue())
+
+
+class ServerOptionsTests(unittest.TestCase):
+    def test_defaults_preserve_probe_only_mode(self):
+        self.assertEqual(
+            parse_server_options([]),
+            ServerOptions(BindOptions("127.0.0.1", 8000), None, SchedulerLimits(8, 2048, 256)),
+        )
+
+    def test_accepts_a_model_profile_and_explicit_limits(self):
+        self.assertEqual(
+            parse_server_options([
+                "--model-config", "model.toml", "--queue-capacity", "0",
+                "--max-prompt-tokens", "128", "--max-output-tokens", "32",
+            ]),
+            ServerOptions(BindOptions(), Path("model.toml"), SchedulerLimits(0, 128, 32)),
+        )
+
+    def test_rejects_invalid_limits(self):
+        for flag, value in (
+            ("--queue-capacity", "-1"), ("--max-prompt-tokens", "0"),
+            ("--max-output-tokens", "0"), ("--max-output-tokens", "1.5"),
+        ):
+            with self.subTest(flag=flag, value=value), redirect_stderr(io.StringIO()) as output:
+                with self.assertRaises(SystemExit) as error:
+                    parse_server_options([flag, value])
+                self.assertEqual(error.exception.code, 2)
+                self.assertIn(flag, output.getvalue())
 
 
 if __name__ == "__main__":

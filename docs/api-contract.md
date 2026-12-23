@@ -1,6 +1,6 @@
 # MVP HTTP API
 
-The [local probe server](getting-started.md) implements liveness, readiness, and model discovery. The tests cover ready responses with an injected backend and worker state. The local command remains unready while runtime and scheduler wiring is pending.
+The [local server](getting-started.md) implements liveness, readiness, and model discovery. With a model profile, startup loads the backend and starts one inference worker. The completion endpoints below describe the planned HTTP interface to that worker.
 
 | Method and path | Status | Behavior |
 | --- | --- | --- |

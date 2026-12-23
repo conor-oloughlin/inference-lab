@@ -6,7 +6,7 @@ The planned platform will expose a configurable model through an HTTP API, strea
 
 ## Project status
 
-Initial repository setup. The inference server and CLI are not implemented yet.
+The [local server](docs/getting-started.md) loads a model and exposes discovery and health checks. HTTP completions and benchmarks are planned.
 
 ## Documentation
 

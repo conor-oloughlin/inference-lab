@@ -42,4 +42,4 @@ The smoke command uses greedy decoding of the raw prompt. It counts the exact pr
 
 ## Runtime entry point
 
-`inference_lab.runtime.load_backend(config)` initializes the tokenizer and model from the same checkpoint before returning the backend. For a Hub checkpoint it also reports the resolved commit. Catch `ConfigError` or `ModelLoadError` to report startup failures. The backend returns the effective model identity through `model_info`. HTTP serving integrates this backend in a separate story.
+`inference_lab.runtime.load_backend(config)` initializes the tokenizer and model from the same checkpoint before returning the backend. For a Hub checkpoint it also reports the resolved commit. Catch `ConfigError` or `ModelLoadError` to report startup failures. The backend returns the effective model identity through `model_info`. Pass the profile to the [local server](getting-started.md) with `--model-config` to load this backend for model discovery and readiness.

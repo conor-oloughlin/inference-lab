@@ -1,6 +1,6 @@
 # Getting started
 
-## Start the local probe server
+## Start the local server
 
 From the repository root, install the API extras in a Python 3.11 or newer environment.
 
@@ -8,10 +8,16 @@ From the repository root, install the API extras in a Python 3.11 or newer envir
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[api]'
-python -m inference_lab.server
 ```
 
-The server binds to `127.0.0.1:8000` by default. To use a different port, run `python -m inference_lab.server --port 9000`. Use `--host` to set the bind address.
+To load a model at startup, install the runtime dependencies and pass a TOML model profile.
+
+```bash
+python -m pip install -r requirements/runtime.txt
+python -m inference_lab.server --model-config configs/smollm2-135m.toml
+```
+
+The checked-in profiles select MPS. For CPU, copy a profile and set its [device field](model-configuration.md) to `"cpu"`. The first run with a Hub profile can download the pinned checkpoint. The server binds to `127.0.0.1:8000` by default. Use `--host` and `--port` to change the bind address.
 
 ```bash
 curl -i http://127.0.0.1:8000/health/live
@@ -19,13 +25,23 @@ curl -i http://127.0.0.1:8000/health/ready
 curl -i http://127.0.0.1:8000/v1/models
 ```
 
-This entry point runs the probes without a model or worker. Liveness returns HTTP 200. Readiness and model discovery return HTTP 503 until a backend and worker are wired into startup. See the [HTTP API contract](api-contract.md) for the response shapes and planned endpoints.
+Liveness returns HTTP 200 while the process can respond. Readiness and discovery return HTTP 503 until the model and worker are available. Discovery then lists the model by its public alias. Running `python -m inference_lab.server` without `--model-config` starts in probe-only mode.
 
-## Run the API tests
+## Serving limits
+
+| Flag | Default | What it controls |
+| --- | --- | --- |
+| `--queue-capacity` | 8 | Maximum waiting requests, excluding the single active request. Use 0 to allow only the active request. |
+| `--max-prompt-tokens` | 2048 | Positive maximum number of prompt tokens, including special tokens. |
+| `--max-output-tokens` | 256 | Positive maximum number of requested new tokens per generation. |
+
+The prompt and requested output together must fit within the model's effective context window. The scheduler rejects requests that exceed its limits and keeps readiness healthy when the queue is full. See the [HTTP API contract](api-contract.md) for implemented probes and planned completion endpoints.
+
+## Run the API and scheduler tests
 
 ```bash
 python -m pip install -e '.[api,api-test]'
 PYTHONPATH=src python -m unittest discover -s tests
 ```
 
-The test app uses a fake initializer and does not download a model or require a GPU. The base suite skips HTTP probe tests when the API test dependencies are absent.
+The tests use deterministic fake backends and need no GPU or model download. The base suite skips HTTP probe tests when the API test dependencies are absent.

@@ -5,7 +5,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
-from inference_lab.contracts import ModelInfo
+from inference_lab.contracts import ModelInfo, Scheduler
+from inference_lab.scheduler import InferenceScheduler
 
 
 class ServingPhase(StrEnum):
@@ -25,6 +26,7 @@ class RegisteredModel:
 class ServingSnapshot:
     phase: ServingPhase
     model: RegisteredModel | None = None
+    scheduler: Scheduler | None = None
 
     @property
     def ready_model(self) -> RegisteredModel | None:
@@ -38,6 +40,7 @@ class ServingResources:
     model_info: ModelInfo
     worker_available: bool
     close: Callable[[], None]
+    scheduler: InferenceScheduler | None = None
 
 
 class ServingState:
@@ -45,14 +48,22 @@ class ServingState:
 
     def __init__(self) -> None:
         self._snapshot = ServingSnapshot(ServingPhase.STARTING)
+        self._scheduler: InferenceScheduler | None = None
 
     @property
     def snapshot(self) -> ServingSnapshot:
+        if (
+            self._snapshot.phase is ServingPhase.READY
+            and self._scheduler is not None
+            and not self._scheduler.available
+        ):
+            self.set_worker_available(False)
         return self._snapshot
 
     def register(self, resources: ServingResources) -> None:
         if self._snapshot.phase is ServingPhase.STOPPING:
             return
+        self._scheduler = resources.scheduler
         model = RegisteredModel(resources.model_info, int(time.time()))
         self._publish_availability(resources.worker_available, model)
 
@@ -64,7 +75,11 @@ class ServingState:
 
     def begin_shutdown(self) -> None:
         self._snapshot = ServingSnapshot(ServingPhase.STOPPING)
+        if self._scheduler is not None:
+            self._scheduler.stop()
+            self._scheduler = None
 
     def _publish_availability(self, available: bool, model: RegisteredModel | None) -> None:
         phase = ServingPhase.READY if available and model is not None else ServingPhase.UNAVAILABLE
-        self._snapshot = ServingSnapshot(phase, model)
+        scheduler = self._scheduler if phase is ServingPhase.READY else None
+        self._snapshot = ServingSnapshot(phase, model, scheduler)

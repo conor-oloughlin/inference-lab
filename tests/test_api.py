@@ -2,18 +2,22 @@ import asyncio
 import importlib.util
 import unittest
 from contextlib import asynccontextmanager
+from pathlib import Path
 from threading import Event
+from time import monotonic
 from unittest.mock import Mock, patch
 
-from inference_lab.contracts import ModelInfo
+from fake_backend import FakeBackend
+from inference_lab.contracts import Failure, GenerationError, GenerationRequest, ModelInfo
 
-if not all(importlib.util.find_spec(name) for name in ("fastapi", "httpx")):
+if not all(importlib.util.find_spec(name) for name in ("fastapi", "httpx", "uvicorn")):
     raise unittest.SkipTest("Install the api and api-test extras to run HTTP probe tests.")
 
 import httpx
 from fastapi import FastAPI
 
 from inference_lab.api import ServingPhase, ServingResources, create_app
+from inference_lab.server import main
 
 WAIT_LIMIT = 3.0
 TEST_MODEL = ModelInfo("demo-model", "private-revision", "mps", "float16", 512)
@@ -46,6 +50,25 @@ async def wait_for_phase(app: FastAPI, phase: ServingPhase):
 
 async def fetch(client: httpx.AsyncClient, path: str) -> httpx.Response:
     return await asyncio.wait_for(client.get(path), timeout=WAIT_LIMIT)
+
+
+def configured_app(load_backend):
+    profile = Path(__file__).resolve().parents[1] / "configs" / "smollm2-135m.toml"
+    with (
+        patch("inference_lab.runtime.load_backend", side_effect=load_backend),
+        patch("uvicorn.run") as serve,
+    ):
+        main(["--model-config", str(profile), "--queue-capacity", "1"])
+    serve.assert_called_once()
+    return serve.call_args.args[0]
+
+
+def submit(scheduler, prompt):
+    return scheduler.submit(GenerationRequest(prompt, prompt, 2, monotonic() + WAIT_LIMIT * 2))
+
+
+async def collect(handle):
+    return [event async for event in handle]
 
 
 class ProbeTests(unittest.IsolatedAsyncioTestCase):
@@ -136,34 +159,78 @@ class ProbeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(live.status_code, 200)
         self.assertNotIn(secret, "\n".join(logs.output))
 
-    async def test_probes_finish_during_active_generation_with_full_queue(self):
-        # A held worker with one waiting item represents a full one-item queue.
-        # Status depends on whether that worker is healthy, not room in the queue.
+    async def test_configured_server_probes_respond_during_startup_and_saturation(self):
+        loading = Event()
+        finish_load = Event()
         work_started = Event()
         finish_work = Event()
-        waiting = asyncio.Queue(maxsize=1)
-        close = Mock()
+        self.addCleanup(finish_load.set)
+        self.addCleanup(finish_work.set)
 
-        def run_fake_generation():
-            work_started.set()
-            return finish_work.wait(WAIT_LIMIT * 2)
+        class GatedBackend(FakeBackend):
+            def generate(self, prompt, max_tokens, cancelled):
+                work_started.set()
+                if not finish_work.wait(WAIT_LIMIT * 2):
+                    raise RuntimeError("The test did not release fake inference.")
+                yield from super().generate(prompt, max_tokens, cancelled)
 
-        app = create_app(lambda: ServingResources(TEST_MODEL, True, close))
+        backend = GatedBackend()
+
+        def load_backend(config):
+            self.assertEqual(config.alias, "smollm2-135m")
+            loading.set()
+            if not finish_load.wait(WAIT_LIMIT * 2):
+                raise RuntimeError("The test did not release model startup.")
+            return backend
+
+        app = configured_app(load_backend)
         async with app.router.lifespan_context(app), client_for(app) as client:
+            try:
+                self.assertTrue(await asyncio.to_thread(loading.wait, WAIT_LIMIT))
+                self.assertEqual((await fetch(client, "/health/live")).status_code, 200)
+                await self.assert_unready(client)
+            finally:
+                finish_load.set()
+
             await wait_for_phase(app, ServingPhase.READY)
-            generation = asyncio.create_task(asyncio.to_thread(run_fake_generation))
+            scheduler = app.state.serving.snapshot.scheduler
+            self.assertIsNotNone(scheduler)
+            active = submit(scheduler, "active")
             try:
                 self.assertTrue(await asyncio.to_thread(work_started.wait, WAIT_LIMIT))
-                waiting.put_nowait("next request")
-                self.assertTrue(waiting.full())
+                waiting = submit(scheduler, "waiting")
+                with self.assertRaises(GenerationError) as error:
+                    submit(scheduler, "overload")
+                self.assertIs(error.exception.failure, Failure.OVERLOADED)
                 self.assertEqual((await fetch(client, "/health/live")).status_code, 200)
                 self.assertEqual((await fetch(client, "/health/ready")).status_code, 200)
-                self.assertEqual((await fetch(client, "/v1/models")).status_code, 200)
-                self.assertFalse(generation.done())
+                discovery = await fetch(client, "/v1/models")
+                self.assertEqual(discovery.status_code, 200)
+                self.assertEqual(discovery.json()["data"][0]["id"], backend.model_info.alias)
             finally:
                 finish_work.set()
-                self.assertTrue(await asyncio.wait_for(generation, WAIT_LIMIT))
-        close.assert_called_once()
+
+            await asyncio.wait_for(collect(active), WAIT_LIMIT)
+            await asyncio.wait_for(collect(waiting), WAIT_LIMIT)
+        self.assertTrue(backend.closed)
+
+    async def test_configured_server_becomes_unready_when_worker_loses_backend(self):
+        class UnavailableBackend(FakeBackend):
+            def prepare(self, prompt):
+                raise GenerationError(Failure.NOT_READY)
+
+        backend = UnavailableBackend()
+        app = configured_app(lambda config: backend)
+        async with app.router.lifespan_context(app), client_for(app) as client:
+            await wait_for_phase(app, ServingPhase.READY)
+            scheduler = app.state.serving.snapshot.scheduler
+            with self.assertRaises(GenerationError) as error:
+                await asyncio.wait_for(collect(submit(scheduler, "test")), WAIT_LIMIT)
+            self.assertIs(error.exception.failure, Failure.NOT_READY)
+            await self.assert_unready(client)
+            self.assertIsNone(app.state.serving.snapshot.scheduler)
+            self.assertEqual((await fetch(client, "/health/live")).status_code, 200)
+        self.assertTrue(backend.closed)
 
     async def test_shutdown_closes_a_late_model_without_publishing_ready(self):
         started = Event()

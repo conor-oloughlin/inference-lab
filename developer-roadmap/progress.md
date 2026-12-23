@@ -7,10 +7,10 @@ Use one row per story. Status values are Planned, In progress, In review, Verifi
 | IL-001 | `runtime` | model_config | Done | `feat/mvp-model-config` at `942fe70`. Configuration tests passed. See runtime handoff below. |
 | IL-002 | `api` | api_contracts | Done | `feat/mvp-api-contracts` at `f29d707`. Draft contracts and fixtures verified. See serving handoff below. |
 | IL-003 | `runtime` | runtime_il003 | Verification pending | [PR #4](https://github.com/conor-oloughlin/inference-lab/pull/4). Both pinned checkpoints passed on CPU. Real MPS smoke remains pending. |
-| IL-004 | `api` | api_il004 | Verification pending | [PR #3](https://github.com/conor-oloughlin/inference-lab/pull/3). Probe tests and local HTTP smoke passed. Ready-model integration awaits IL-007. |
+| IL-004 | `api` | api_il004 | Verification pending | [PR #3](https://github.com/conor-oloughlin/inference-lab/pull/3). Ready-model integration verified with the pinned SmolLM2 checkpoint on arm64 CPU. Integration merge pending in [IL-007](handoffs/il-007-scheduler.md). |
 | IL-005 | `api` | Unassigned | Planned | |
 | IL-006 | `api` | Unassigned | Planned | |
-| IL-007 | `scheduler` | Unassigned | Planned | |
+| IL-007 | `scheduler` | codex | In progress | `codex/il-007-scheduler`. 69 tests passed. CPU readiness, discovery, and scheduled generation verified. [Handoff](handoffs/il-007-scheduler.md). Merge pending. |
 | IL-008 | `scheduler` | Unassigned | Planned | |
 | IL-009 | `measurement` | Unassigned | Planned | |
 | IL-010 | `measurement` | Unassigned | Planned | |
@@ -32,7 +32,7 @@ IL-003 can build on `load_config(path)`. At startup, the runtime should check de
 `feat/mvp-api-contracts` (`f29d707`) adds the HTTP draft in `docs/api-contract.md`, internal interfaces in `developer-roadmap/contracts/serving.md`, decision record 0003, a Python package scaffold, a deterministic fake backend, and HTTP fixtures.
 
 - **API (IL-004–IL-006).** Implement the documented model, health, and completions endpoints. Verify JSON and SSE against the OpenAI Python SDK once the HTTP server can run.
-- **Runtime and scheduler (IL-003, IL-007, IL-008).** Build against `Backend`, `ModelInfo`, and `Scheduler` in `src/inference_lab/contracts.py`. Use the fake backend to verify queued cancellation and preserve worker capacity until active inference actually exits.
+- **Runtime and scheduler (IL-003, IL-007, IL-008).** Build against `Backend`, `ModelInfo`, and `Scheduler` in `src/inference_lab/contracts/__init__.py`. Use the fake backend to verify queued cancellation and preserve worker capacity until active inference actually exits.
 - **Measurement (IL-009, IL-010).** Use the recorder ownership table and HTTP fixtures. Request `stream_options.include_usage` for final server-reported token counts, and treat missing usage on interrupted streams as unavailable.
 
 The branches build on the same initial documentation commit and are available in separate local worktrees. A temporary combined checkout passed all 23 unit tests and Markdown link checks. The HTTP server, SDK integration tests, and real-model or device verification remain planned in their respective stories.
