@@ -1,13 +1,13 @@
 # Work progress
 
-Use one row per story. Status values are Planned, In progress, In review, Blocked, and Done. An implementation in review can still have integration or hardware checks pending. Mark Done once the acceptance criteria are verified and the changes are merged. Record ownership before starting. Use the notes column for blockers, verification, and handoffs. See [workstreams](workstreams.md) for assignment and [stories](stories.md) for acceptance criteria.
+Use one row per story. Status values are Planned, In progress, In review, Verification pending, Blocked, and Done. Use Verification pending when implementation has merged and an acceptance check still needs evidence. Mark Done once the acceptance criteria are verified and the changes are merged. Record ownership before starting. Use the notes column for blockers, verification, and handoffs. See [workstreams](workstreams.md) for assignment and [stories](stories.md) for acceptance criteria.
 
 | Story | Workstream | Owner | Status | Notes |
 | --- | --- | --- | --- | --- |
 | IL-001 | `runtime` | model_config | Done | `feat/mvp-model-config` at `942fe70`. Configuration tests passed. See runtime handoff below. |
 | IL-002 | `api` | api_contracts | Done | `feat/mvp-api-contracts` at `f29d707`. Draft contracts and fixtures verified. See serving handoff below. |
-| IL-003 | `runtime` | runtime_il003 | In review | [PR #4](https://github.com/conor-oloughlin/inference-lab/pull/4). Both pinned checkpoints passed on CPU. Real MPS smoke remains pending. |
-| IL-004 | `api` | api_il004 | In review | [PR #3](https://github.com/conor-oloughlin/inference-lab/pull/3). Probe tests and local HTTP smoke passed. Ready-model integration awaits IL-007. |
+| IL-003 | `runtime` | runtime_il003 | Verification pending | [PR #4](https://github.com/conor-oloughlin/inference-lab/pull/4). Both pinned checkpoints passed on CPU. Real MPS smoke remains pending. |
+| IL-004 | `api` | api_il004 | Verification pending | [PR #3](https://github.com/conor-oloughlin/inference-lab/pull/3). Probe tests and local HTTP smoke passed. Ready-model integration awaits IL-007. |
 | IL-005 | `api` | Unassigned | Planned | |
 | IL-006 | `api` | Unassigned | Planned | |
 | IL-007 | `scheduler` | Unassigned | Planned | |
@@ -43,4 +43,4 @@ The branches build on the same initial documentation commit and are available in
 
 [IL-004 PR #3](https://github.com/conor-oloughlin/inference-lab/pull/3) provides `create_app(initialize=...)` and a shared snapshot for model discovery and completion validation. The branch handoff is `developer-roadmap/handoffs/il-004.md`. Probe tests and the local HTTP smoke passed. IL-007 supplies worker availability and shutdown wiring and unblocks final readiness verification.
 
-The two branches passed 56 deterministic tests in a combined checkout. The [pickup guide](workstream-pickup.md) lists next steps by workstream.
+Both implementation PRs have merged. The two branches passed 56 deterministic tests in a combined checkout. The [pickup guide](workstream-pickup.md) lists next steps by workstream.
