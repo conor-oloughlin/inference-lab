@@ -8,6 +8,9 @@ from runtime_fixtures import RuntimeFixture
 
 class RuntimeGenerationTests(RuntimeFixture, unittest.TestCase):
     def test_prepare_and_generation_preserve_counts_and_greedy_policy(self):
+        self.model.generation_config.do_sample = True
+        self.model.generation_config.num_beams = 3
+        self.model.generation_config.use_cache = False
         backend = self.load()
         prompt = backend.prepare("raw prompt")
         self.tokenizer.encode.assert_called_once_with(
@@ -21,7 +24,10 @@ class RuntimeGenerationTests(RuntimeFixture, unittest.TestCase):
         ])
         options = self.model.calls[0]
         self.assertEqual(options["attention_mask"].tolist(), [1, 1, 1])
+        self.assertIs(options["use_model_defaults"], False)
         self.assertFalse(options["generation_config"].do_sample)
+        self.assertTrue(options["generation_config"].use_cache)
+        self.assertEqual(options["generation_config"].num_beams, 1)
         self.assertEqual(options["generation_config"].pad_token_id, self.model.EOS)
         self.assertEqual(events[-1].usage.total_tokens, 7)
 

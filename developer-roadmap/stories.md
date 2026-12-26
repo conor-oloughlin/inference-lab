@@ -166,3 +166,12 @@ See [Vite build output](https://vite.dev/guide/build.html), [Recharts](https://r
 - Test the snapshot route against a deterministic recorder and verify the route and the Prometheus endpoint report the same underlying counts.
 - Run a browser smoke test against the built app. Verify it opens at `/lab`, renders live samples from a fixture server, refreshes out-of-date data, and compares two exports without submitting their contents to the server.
 - Measurement owns the UI, metrics snapshot contract, and benchmark import fixtures. API owns the route and static asset integration. Record the build and launch commands, schema versions, and smoke results for IL-013.
+
+## IL-015 Schedule fixed and continuous batches
+
+**Workstream** scheduler · **Requirements** R3, R4, R7, R8, NFR1, NFR2, NFR5, NFR6 · **Depends on** IL-003 through IL-014
+
+- Preserve the serial default, JSON and SSE contract and bounded admission. Implement fixed cohort dispatch and continuous refill with a shared prompt-token budget.
+- Manage separate KV slots, token positions, budgets, detokenizers and cancellation. Compare cached token predictions against full-prefix CPU forward passes. Check both example profiles through HTTP on MPS and CPU.
+- Verify overload, cancellation, deadlines, slow readers, slot reuse and recovery after failed forwards with deterministic fakes. Check server metrics and backwards-compatible browser imports.
+- Leave performance claims and the multi-run case study to a separate measurement pass. See [decision 0008](decisions/0008-iteration-scheduling.md).

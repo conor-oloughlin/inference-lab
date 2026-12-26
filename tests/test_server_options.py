@@ -51,8 +51,20 @@ class ServerOptionsTests(unittest.TestCase):
             ServerOptions(BindOptions(), Path("model.toml"), SchedulerLimits(0, 128, 32)),
         )
 
+    def test_scheduler_selection_and_limits(self):
+        defaults = parse_server_options([])
+        self.assertEqual(defaults.policy.mode, "serial")
+        self.assertEqual(defaults.policy.capacity, 1)
+        chosen = parse_server_options(["--scheduler", "continuous", "--max-batch-size", "3",
+                                       "--prefill-chunk-tokens", "64", "--batch-window-ms", "0.5"])
+        self.assertEqual(chosen.policy.capacity, 3)
+        self.assertEqual(chosen.policy.prefill_chunk_tokens, 64)
+        self.assertEqual(chosen.policy.batch_window_ms, 0.5)
+
     def test_rejects_invalid_limits(self):
         for flag, value in (
+            ("--scheduler", "other"), ("--batch-window-ms", "nan"), ("--batch-window-ms", "-1"),
+            ("--max-batch-size", "0"), ("--prefill-chunk-tokens", "0"), ("--max-request-bytes", "0"),
             ("--queue-capacity", "-1"), ("--max-prompt-tokens", "0"),
             ("--max-output-tokens", "0"), ("--max-output-tokens", "1.5"),
         ):

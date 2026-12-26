@@ -7,6 +7,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from inference_lab.config import ConfigError
+from inference_lab.runtime.errors import BatchModelError, ModelLoadError
+
 from .state import ServingResources, ServingState
 
 LOGGER = logging.getLogger("inference_lab.api")
@@ -17,9 +20,20 @@ async def _initialize(
 ) -> ServingResources | None:
     try:
         resources = await asyncio.to_thread(initialize)
-    except Exception:
+    except Exception as error:
         # Initializer errors can contain local paths or credentials.
-        LOGGER.error("Could not start inference. Check the model profile and worker setup.")
+        if isinstance(error, ConfigError):
+            hint = "Invalid profile. Check --model-config and the TOML model fields."
+        elif isinstance(error, BatchModelError):
+            hint = "Batching requires full-attention Llama or Qwen2 with SDPA. Try --scheduler serial."
+        elif isinstance(error, ModelLoadError):
+            hint = ("Model load failed. Check device availability, cache and runtime dependencies. "
+                    "Run python -m inference_lab.smoke with the same profile and device.")
+        elif isinstance(error, MemoryError):
+            hint = "Insufficient memory. Reduce --max-batch-size or the model context limit."
+        else:
+            hint = "Worker initialization failed. Check the scheduler and device configuration."
+        LOGGER.error("Could not start inference. %s", hint)
         serving.set_worker_available(False)
         return None
     serving.register(resources)

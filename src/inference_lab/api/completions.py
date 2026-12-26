@@ -1,5 +1,6 @@
 """Validate and admit legacy text completions."""
 
+import json
 from dataclasses import dataclass
 from time import monotonic, time
 from uuid import uuid4
@@ -11,7 +12,7 @@ from inference_lab.contracts import GenerationError, GenerationRequest
 
 from .completion_metrics import FAILURE_OUTCOMES, CompletionMetricsRoute
 from .completion_response import CompletionResponse
-from .errors import GENERATION_ERRORS, INVALID_REQUEST, MODEL_NOT_FOUND, MODEL_NOT_READY
+from .errors import GENERATION_ERRORS, INVALID_REQUEST, MODEL_NOT_FOUND, MODEL_NOT_READY, TOO_LARGE
 
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 120
 _ALLOWED_FIELDS = {"model", "prompt", "max_tokens", "stream", "stream_options"}
@@ -33,9 +34,21 @@ class CompletionInput:
     include_usage: bool
 
 
+class BodyTooLarge(Exception):
+    """The request exceeded the byte budget before JSON decoding."""
+
+
 async def _parse_input(request: Request) -> CompletionInput:
     try:
-        body = await request.json()
+        limit = request.app.state.max_request_bytes
+        if int(request.headers.get("content-length", "0")) > limit:
+            raise BodyTooLarge()
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw) + len(chunk) > limit:
+                raise BodyTooLarge()
+            raw.extend(chunk)
+        body = json.loads(raw)
     except (ValueError, RecursionError) as error:
         raise InvalidCompletion() from error
 
@@ -72,6 +85,9 @@ async def _parse_input(request: Request) -> CompletionInput:
 async def completions(request: Request) -> Response:
     try:
         inputs = await _parse_input(request)
+    except BodyTooLarge:
+        request.state.completion_outcome = "invalid"
+        return TOO_LARGE.response()
     except InvalidCompletion as error:
         request.state.completion_outcome = "invalid"
         return INVALID_REQUEST.response(error.param)

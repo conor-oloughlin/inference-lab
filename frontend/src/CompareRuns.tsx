@@ -59,7 +59,7 @@ function RunPicker({ id, title, run, onLoad }: {
   );
 }
 
-type Metric = { label: string; value: number | null; unit?: "req/s" | "tok/s" | "ms"; compare?: boolean };
+type Metric = { label: string; value: number | null; unit?: "req/s" | "tok/s" | "ms" | "%"; compare?: boolean };
 
 function resultGroups(run: Benchmark): { title: string; rows: Metric[] }[] {
   const data = run.measurement;
@@ -78,6 +78,15 @@ function resultGroups(run: Benchmark): { title: string; rows: Metric[] }[] {
       { label: "p99", value: timing.p99, unit: "ms" as const },
       { label: "Samples", value: timing.samples, compare: false },
     ] })),
+    { title: "Server measurements", rows: [
+      { label: "Mean first token", value: data.engine?.firstToken ?? null, unit: "ms" },
+      { label: "Mean inter-token time", value: data.engine?.interToken ?? null, unit: "ms" },
+      { label: "Mean queue wait", value: data.engine?.queueWait ?? null, unit: "ms" },
+      { label: "Mean batch size", value: data.engine?.batchSize ?? null },
+      { label: "Mean KV utilization", value: data.engine?.cachePercent ?? null, unit: "%" },
+      { label: "Prefill throughput", value: data.engine?.prefillRate ?? null, unit: "tok/s" },
+      { label: "Decode throughput", value: data.engine?.decodeRate ?? null, unit: "tok/s" },
+    ] },
     { title: "Request outcomes", rows: [
       { label: outcomeLabels.success, value: data.outcomes.success },
       { label: outcomeLabels.rejected, value: data.outcomes.rejected },
@@ -139,12 +148,18 @@ function formatVersions(versions: Benchmark["server"]["versions"]) {
 
 function settings(run: Benchmark): SettingsRow[] {
   const { model, server, workload, generation, measurement, warmup } = run;
+  const engine = measurement.engine;
   const warmupRequests = Object.values(warmup.outcomes).reduce((total, value) => total + value, 0);
   return [
     { label: "Workload", value: workload.name },
     { label: "Workload fingerprint", value: workload.digest, fingerprint: true },
     { label: "Prompts", value: workload.promptCount },
     { label: "Concurrency", value: run.concurrency },
+    { label: "Scheduler", value: engine?.scheduler ?? null },
+    { label: "Maximum batch size", value: engine?.slots ?? null },
+    { label: "Batch window", value: engine?.windowMs ?? null, unit: "ms" },
+    { label: "Prefill chunk", value: engine?.chunk ?? null, unit: "tokens" },
+    { label: "Reserved KV memory", value: engine?.cacheBytes ? engine.cacheBytes / 1048576 : null, unit: "MiB" },
     { label: "Model alias", value: model.alias },
     { label: "Checkpoint", value: model.checkpoint },
     { label: "Model revision", value: model.revision },

@@ -1,6 +1,6 @@
 # 0004 — Use one inference worker with bounded waiting and results
 
-Status — Implemented in IL-007
+Status — Implemented in IL-007. [0008](0008-iteration-scheduling.md) extends the single-slot design for opt-in batching.
 
 ## Context
 

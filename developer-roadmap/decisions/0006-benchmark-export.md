@@ -1,6 +1,6 @@
 # 0006 · Export client-observed benchmark runs
 
-**Status** Accepted
+**Status** Accepted. [0008](0008-iteration-scheduling.md) adds opt-in isolated server measurements.
 
 ## Context
 

@@ -43,6 +43,7 @@ def _measurement_summary(phase: Phase) -> dict:
     has_all_usage = bool(successes) and len(usage) == len(successes)
     return {
         **_phase_summary(phase),
+        **({"engine": phase.engine} if phase.engine is not None else {}),
         "request_throughput_rps": len(successes) / duration if duration else None,
         "output_throughput_tokens_per_second": sum(usage) / duration if duration and has_all_usage else None,
         "usage_samples": len(usage),
@@ -86,6 +87,8 @@ def build_report(
         "workload": {"name": workload.name, "sha256": workload.sha256, "prompt_count": len(workload.prompts)},
         "generation": {
             "max_tokens": workload.max_tokens,
+            **({"token_budgets": list(workload.token_budgets)} if workload.token_budgets else {}),
+            **({"arrival_offsets_ms": list(workload.arrival_offsets_ms)} if workload.arrival_offsets_ms else {}),
             "stream": True,
             "stream_options": {"include_usage": True},
         },

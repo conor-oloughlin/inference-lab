@@ -1,0 +1,40 @@
+{
+  "name": "mixed",
+  "max_tokens": 64,
+  "prompts": [
+    "The capital of France is",
+    "Station 0 recorded 14 degrees and wind of 3 knots. Station 1 recorded 15 degrees and wind of 4 knots. Station 2 recorded 16 degrees and wind of 5 knots. Station 3 recorded 17 degrees and wind of 6 knots. Station 4 recorded 18 degrees and wind of 7 knots. Station 5 recorded 19 degrees and wind of 8 knots. Station 6 recorded 20 degrees and wind of 9 knots. Station 7 recorded 21 degrees and wind of 3 knots. Station 8 recorded 22 degrees and wind of 4 knots. The temperature recorded at station 0 was",
+    "The largest planet in the solar system is",
+    "Station 0 recorded 15 degrees and wind of 3 knots. Station 1 recorded 16 degrees and wind of 4 knots. Station 2 recorded 17 degrees and wind of 5 knots. Station 3 recorded 18 degrees and wind of 6 knots. Station 4 recorded 19 degrees and wind of 7 knots. Station 5 recorded 20 degrees and wind of 8 knots. Station 6 recorded 21 degrees and wind of 9 knots. Station 7 recorded 22 degrees and wind of 3 knots. Station 8 recorded 23 degrees and wind of 4 knots. Station 9 recorded 24 degrees and wind of 5 knots. Station 10 recorded 14 degrees and wind of 6 knots. The temperature recorded at station 1 was",
+    "Continue the sequence: 2, 4, 8, 16,",
+    "Station 0 recorded 16 degrees and wind of 3 knots. Station 1 recorded 17 degrees and wind of 4 knots. Station 2 recorded 18 degrees and wind of 5 knots. Station 3 recorded 19 degrees and wind of 6 knots. Station 4 recorded 20 degrees and wind of 7 knots. Station 5 recorded 21 degrees and wind of 8 knots. Station 6 recorded 22 degrees and wind of 9 knots. Station 7 recorded 23 degrees and wind of 3 knots. Station 8 recorded 24 degrees and wind of 4 knots. Station 9 recorded 14 degrees and wind of 5 knots. Station 10 recorded 15 degrees and wind of 6 knots. Station 11 recorded 16 degrees and wind of 7 knots. Station 12 recorded 17 degrees and wind of 8 knots. The temperature recorded at station 2 was",
+    "Convert 90 minutes to hours.",
+    "Station 0 recorded 17 degrees and wind of 3 knots. Station 1 recorded 18 degrees and wind of 4 knots. Station 2 recorded 19 degrees and wind of 5 knots. Station 3 recorded 20 degrees and wind of 6 knots. Station 4 recorded 21 degrees and wind of 7 knots. Station 5 recorded 22 degrees and wind of 8 knots. Station 6 recorded 23 degrees and wind of 9 knots. Station 7 recorded 24 degrees and wind of 3 knots. Station 8 recorded 14 degrees and wind of 4 knots. Station 9 recorded 15 degrees and wind of 5 knots. Station 10 recorded 16 degrees and wind of 6 knots. Station 11 recorded 17 degrees and wind of 7 knots. Station 12 recorded 18 degrees and wind of 8 knots. Station 13 recorded 19 degrees and wind of 9 knots. Station 14 recorded 20 degrees and wind of 3 knots. The temperature recorded at station 3 was",
+    "Give one example of how plants disperse their seeds.",
+    "Station 0 recorded 18 degrees and wind of 3 knots. Station 1 recorded 19 degrees and wind of 4 knots. Station 2 recorded 20 degrees and wind of 5 knots. Station 3 recorded 21 degrees and wind of 6 knots. Station 4 recorded 22 degrees and wind of 7 knots. Station 5 recorded 23 degrees and wind of 8 knots. Station 6 recorded 24 degrees and wind of 9 knots. Station 7 recorded 14 degrees and wind of 3 knots. Station 8 recorded 15 degrees and wind of 4 knots. Station 9 recorded 16 degrees and wind of 5 knots. Station 10 recorded 17 degrees and wind of 6 knots. Station 11 recorded 18 degrees and wind of 7 knots. Station 12 recorded 19 degrees and wind of 8 knots. Station 13 recorded 20 degrees and wind of 9 knots. Station 14 recorded 21 degrees and wind of 3 knots. Station 15 recorded 22 degrees and wind of 4 knots. Station 16 recorded 23 degrees and wind of 5 knots. The temperature recorded at station 4 was",
+    "Translate to Spanish: The library opens at nine.",
+    "Station 0 recorded 19 degrees and wind of 3 knots. Station 1 recorded 20 degrees and wind of 4 knots. Station 2 recorded 21 degrees and wind of 5 knots. Station 3 recorded 22 degrees and wind of 6 knots. Station 4 recorded 23 degrees and wind of 7 knots. Station 5 recorded 24 degrees and wind of 8 knots. Station 6 recorded 14 degrees and wind of 9 knots. Station 7 recorded 15 degrees and wind of 3 knots. Station 8 recorded 16 degrees and wind of 4 knots. Station 9 recorded 17 degrees and wind of 5 knots. Station 10 recorded 18 degrees and wind of 6 knots. Station 11 recorded 19 degrees and wind of 7 knots. Station 12 recorded 20 degrees and wind of 8 knots. Station 13 recorded 21 degrees and wind of 9 knots. Station 14 recorded 22 degrees and wind of 3 knots. Station 15 recorded 23 degrees and wind of 4 knots. Station 16 recorded 24 degrees and wind of 5 knots. Station 17 recorded 14 degrees and wind of 6 knots. Station 18 recorded 15 degrees and wind of 7 knots. The temperature recorded at station 5 was",
+    "Explain what a file extension tells you.",
+    "Station 0 recorded 20 degrees and wind of 3 knots. Station 1 recorded 21 degrees and wind of 4 knots. Station 2 recorded 22 degrees and wind of 5 knots. Station 3 recorded 23 degrees and wind of 6 knots. Station 4 recorded 24 degrees and wind of 7 knots. Station 5 recorded 14 degrees and wind of 8 knots. Station 6 recorded 15 degrees and wind of 9 knots. Station 7 recorded 16 degrees and wind of 3 knots. Station 8 recorded 17 degrees and wind of 4 knots. Station 9 recorded 18 degrees and wind of 5 knots. Station 10 recorded 19 degrees and wind of 6 knots. Station 11 recorded 20 degrees and wind of 7 knots. Station 12 recorded 21 degrees and wind of 8 knots. Station 13 recorded 22 degrees and wind of 9 knots. Station 14 recorded 23 degrees and wind of 3 knots. Station 15 recorded 24 degrees and wind of 4 knots. Station 16 recorded 14 degrees and wind of 5 knots. Station 17 recorded 15 degrees and wind of 6 knots. Station 18 recorded 16 degrees and wind of 7 knots. Station 19 recorded 17 degrees and wind of 8 knots. Station 20 recorded 18 degrees and wind of 9 knots. The temperature recorded at station 6 was",
+    "Sort these words alphabetically: kite, apple, stone, bridge.",
+    "Station 0 recorded 21 degrees and wind of 3 knots. Station 1 recorded 22 degrees and wind of 4 knots. Station 2 recorded 23 degrees and wind of 5 knots. Station 3 recorded 24 degrees and wind of 6 knots. Station 4 recorded 14 degrees and wind of 7 knots. Station 5 recorded 15 degrees and wind of 8 knots. Station 6 recorded 16 degrees and wind of 9 knots. Station 7 recorded 17 degrees and wind of 3 knots. Station 8 recorded 18 degrees and wind of 4 knots. Station 9 recorded 19 degrees and wind of 5 knots. Station 10 recorded 20 degrees and wind of 6 knots. Station 11 recorded 21 degrees and wind of 7 knots. Station 12 recorded 22 degrees and wind of 8 knots. Station 13 recorded 23 degrees and wind of 9 knots. Station 14 recorded 24 degrees and wind of 3 knots. Station 15 recorded 14 degrees and wind of 4 knots. Station 16 recorded 15 degrees and wind of 5 knots. Station 17 recorded 16 degrees and wind of 6 knots. Station 18 recorded 17 degrees and wind of 7 knots. Station 19 recorded 18 degrees and wind of 8 knots. Station 20 recorded 19 degrees and wind of 9 knots. Station 21 recorded 20 degrees and wind of 3 knots. Station 22 recorded 21 degrees and wind of 4 knots. The temperature recorded at station 7 was"
+  ],
+  "token_budgets": [
+    64,
+    4,
+    8,
+    16,
+    32,
+    4,
+    64,
+    8,
+    64,
+    4,
+    8,
+    16,
+    32,
+    4,
+    64,
+    8
+  ]
+}

@@ -40,3 +40,34 @@ test("skip a change for unavailable values or zero references", () => {
   assert.equal(percentChange(3, null), null);
   assert.equal(percentChange(3, 0), -100);
 });
+
+test("rejects contradictory outcome totals, timing ranks, rates and sample counts", () => {
+  for (const change of [
+    { usage_samples: 20 },
+    { latency_ms: { ...referenceFixture.measurement.latency_ms, p50: 1010 } },
+    { time_to_first_content_ms: { ...referenceFixture.measurement.time_to_first_content_ms, samples: 200 } },
+    { outcomes: { ...referenceFixture.measurement.outcomes, failed: 1 } },
+    { request_throughput_rps: 10 },
+    { output_throughput_tokens_per_second: 100 },
+  ]) {
+    const measurement = { ...referenceFixture.measurement, ...change };
+    assert.throws(() => parseBenchmark(JSON.stringify({ ...referenceFixture, measurement })));
+  }
+});
+
+test("imports opt-in scheduler data and preserves legacy absence", () => {
+  const engine = {
+    scheduler: "continuous", max_batch_size: 4, batch_window_ms: 0, prefill_chunk_tokens: 128,
+    kv_allocated_bytes: 188743680, mean_kv_utilization: 0.25, mean_batch_size: 2.5,
+    mean_first_token_ms: 21, mean_inter_token_ms: 10, mean_queue_wait_ms: 1,
+    prefill_tokens_per_second: 55, decode_tokens_per_second: 86,
+  };
+  const read = () => parseBenchmark(JSON.stringify({
+    ...referenceFixture, measurement: { ...referenceFixture.measurement, engine },
+  }));
+  assert.equal(read().measurement.engine?.cachePercent, 25);
+  assert.equal(read().measurement.engine?.batchSize, 2.5);
+  assert.equal(parseBenchmark(JSON.stringify(referenceFixture)).measurement.engine, null);
+  engine.mean_batch_size = 5;
+  assert.throws(read, /exceeds capacity/);
+});

@@ -1,3 +1,4 @@
+import { benchmarkEngine } from "./engine";
 import { count, nonnegative, record, text, timestamp, versionOne } from "./validation";
 
 export const outcomeLabels = {
@@ -54,6 +55,9 @@ function timings(value: unknown, field: string) {
   if (samples === 0 ? [p50, p95, p99].some(value => value !== null) : [p50, p95, p99].some(value => value === null)) {
     throw new Error(`${field} percentiles must agree with the sample count.`);
   }
+  if (p50 !== null && p95 !== null && p99 !== null && (p50 > p95 || p95 > p99)) {
+    throw new Error(`${field} percentiles must be ordered from p50 to p99.`);
+  }
   return { samples, p50, p95, p99 };
 }
 
@@ -77,7 +81,7 @@ export function parseBenchmark(source: string) {
   if (!/^[0-9a-f]{64}$/.test(digest)) throw new Error("workload.sha256 must contain 64 hexadecimal characters.");
   const timeoutSeconds = nonnegative(report.timeout_seconds, "timeout_seconds");
   if (timeoutSeconds === 0) throw new Error("timeout_seconds must be greater than zero.");
-  return {
+  const result = {
     model: {
       alias: text(model.alias, "model.alias"),
       checkpoint: missingText(model.checkpoint_id, "model.checkpoint_id"),
@@ -106,6 +110,7 @@ export function parseBenchmark(source: string) {
     warmup: phase(record(report.warmup, "warmup"), "warmup"),
     measurement: {
       ...phase(measurement, "measurement"),
+      engine: benchmarkEngine(measurement.engine),
       requestsPerSecond: missingNumber(measurement.request_throughput_rps, "measurement.request_throughput_rps"),
       tokensPerSecond: missingNumber(measurement.output_throughput_tokens_per_second, "measurement.output_throughput_tokens_per_second"),
       usageSamples: count(measurement.usage_samples, "measurement.usage_samples"),
@@ -113,6 +118,26 @@ export function parseBenchmark(source: string) {
       firstContent: timings(measurement.time_to_first_content_ms, "measurement.time_to_first_content_ms"),
     },
   };
+  const m = result.measurement;
+  const success = m.outcomes.success;
+  if (Object.values(m.outcomes).reduce((a, b) => a + b, 0) !== result.workload.promptCount) {
+    throw new Error("Measured outcomes must account for every workload prompt.");
+  }
+  if (m.usageSamples > success || m.firstContent.samples > success || m.latency.samples !== success) {
+    throw new Error("Timing and usage sample counts must agree with successful requests.");
+  }
+  const expected = m.durationSeconds ? success / m.durationSeconds : null;
+  if ((expected === null) !== (m.requestsPerSecond === null) ||
+      (expected !== null && m.requestsPerSecond !== null &&
+       Math.abs(expected - m.requestsPerSecond) > Math.max(1, expected) * 1e-6)) {
+    throw new Error("Request throughput disagrees with duration and successful requests.");
+  }
+  const fullUsage = success > 0 && success === m.usageSamples && m.durationSeconds > 0;
+  if (fullUsage !== (m.tokensPerSecond !== null) ||
+      (m.tokensPerSecond !== null && m.tokensPerSecond * m.durationSeconds > success * result.generation.maxTokens + 1e-6)) {
+    throw new Error("Token throughput disagrees with usage or the output budget.");
+  }
+  return result;
 }
 
 export type Benchmark = ReturnType<typeof parseBenchmark>;

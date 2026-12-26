@@ -29,6 +29,10 @@ class ErrorEnvelope:
         return JSONResponse(self.body(param), status_code=self.status)
 
 
+TOO_LARGE = ErrorEnvelope(
+    HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "request_too_large", "invalid_request_error",
+    "The request body exceeds the configured byte limit.",
+)
 INVALID_REQUEST = ErrorEnvelope(
     HTTPStatus.BAD_REQUEST, "invalid_request", "invalid_request_error",
     "The request contains invalid or unsupported fields.",

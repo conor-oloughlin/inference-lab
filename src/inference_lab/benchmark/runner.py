@@ -2,15 +2,15 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from itertools import cycle
 from time import monotonic
 
 import httpx
 
 from .client import RequestResult, measure_request
 from .inputs import Workload
+from .server_metrics import read_snapshot, summarize
 
 
 @dataclass(frozen=True)
@@ -19,20 +19,26 @@ class Phase:
     ended_at: datetime
     duration_seconds: float
     results: tuple[RequestResult, ...]
+    engine: dict | None = None
 
 
 async def _run_phase(
-    prompts: Iterable[str],
+    indices: Iterable[int],
     worker_count: int,
-    request: Callable[[str], Awaitable[RequestResult]],
+    request: Callable[[int], Awaitable[RequestResult]],
+    offsets: tuple[int, ...] = (),
 ) -> Phase:
-    pending = iter(prompts)
+    pending = iter(indices)
     results = []
 
     async def run_requests() -> None:
         # Each worker takes the next prompt before yielding to the HTTP client.
-        for prompt in pending:
-            results.append(await request(prompt))
+        for index in pending:
+            if offsets:
+                delay = started + offsets[index] / 1000 - monotonic()
+                if delay > 0:
+                    await asyncio.sleep(delay)
+            results.append(await request(index))
 
     started_at = datetime.now(UTC)
     if worker_count == 0:
@@ -53,12 +59,20 @@ async def run_benchmark(
     concurrency: int,
     warmup_requests: int,
     timeout_seconds: float,
+    *, server_metrics: bool = False,
 ) -> tuple[Phase, Phase]:
     """Reuse the HTTP client while keeping warm-up outside the measurement window."""
-    async def request(prompt: str) -> RequestResult:
-        return await measure_request(client, endpoint, model, prompt, workload.max_tokens, timeout_seconds)
+    async def request(index: int) -> RequestResult:
+        budget = workload.token_budgets[index] if workload.token_budgets else workload.max_tokens
+        return await measure_request(client, endpoint, model, workload.prompts[index], budget, timeout_seconds)
 
-    warmup_prompts = (prompt for prompt, _ in zip(cycle(workload.prompts), range(warmup_requests)))
-    warmup = await _run_phase(warmup_prompts, min(concurrency, warmup_requests), request)
-    measurement = await _run_phase(workload.prompts, min(concurrency, len(workload.prompts)), request)
+    size = len(workload.prompts)
+    warmup_indices = (i % size for i in range(warmup_requests))
+    warmup = await _run_phase(warmup_indices, min(concurrency, warmup_requests), request)
+    before = await read_snapshot(client, endpoint) if server_metrics else None
+    measurement = await _run_phase(range(size), min(concurrency, size), request, workload.arrival_offsets_ms)
+    if before is not None:
+        after = await read_snapshot(client, endpoint)
+        engine = summarize(before, after, measurement.duration_seconds, size)
+        measurement = replace(measurement, engine=engine)
     return warmup, measurement

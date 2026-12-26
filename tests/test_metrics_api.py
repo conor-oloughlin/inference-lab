@@ -46,6 +46,8 @@ class MetricsAPITests(unittest.IsolatedAsyncioTestCase):
         for name, histogram, count in (
             ("inference_lab_request_duration_seconds", metrics.request_duration_seconds, 4),
             ("inference_lab_queue_wait_seconds", metrics.queue_wait_seconds, 2),
+            ("inference_lab_first_token_seconds", metrics.first_token_seconds, 2),
+            ("inference_lab_inter_token_seconds", metrics.inter_token_seconds, 4),
         ):
             self.assertEqual(histogram.count, count)
             expected[f"{name}_count"] = str(count)
@@ -53,6 +55,13 @@ class MetricsAPITests(unittest.IsolatedAsyncioTestCase):
             for bucket in histogram.buckets:
                 bound = "+Inf" if bucket.upper_bound_seconds is None else str(bucket.upper_bound_seconds)
                 expected[f'{name}_bucket{{le="{bound}"}}'] = str(bucket.cumulative_count)
+        expected.update({
+            "inference_lab_" + name: str(value) for name, value in {
+                "active_sequences": 0, "max_batch_size": 1, "kv_used_tokens": 0,
+                "kv_capacity_tokens": 0, "kv_allocated_bytes": 0, "steps_total": 6,
+                "batch_rows_total": 6, "prefill_tokens_total": 28, "decode_tokens_total": 4,
+            }.items()
+        })
         self.assertEqual(samples, expected)
 
     async def test_probe_only_apps_expose_independent_metrics(self):

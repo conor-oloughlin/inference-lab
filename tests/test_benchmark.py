@@ -81,6 +81,18 @@ class BenchmarkClientTests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(result, RequestResult(Outcome.SUCCESS, 10, 6, 2))
 
+    async def test_sse_separators_survive_split_utf8_and_crlf(self):
+        class Bytes(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                for byte in payload:
+                    yield bytes([byte])
+
+        for ending in ("\r", "\r\n", "\n"):
+            text = SUCCESS_STREAM.replace("Hello", "a\u2028b\u0085c\u2029d").replace("\n", ending)
+            payload = text.encode("utf-8-sig")
+            response = httpx.Response(200, headers=SSE_HEADERS, stream=Bytes())
+            self.assertEqual((await self.measure(response)).outcome, Outcome.SUCCESS)
+
     async def test_http_and_transport_outcomes(self):
         queue_full = json.loads((HTTP / "queue-full-response.json").read_text())
         cases = (
@@ -308,7 +320,7 @@ class BenchmarkLoopbackTests(unittest.IsolatedAsyncioTestCase):
                         sys.executable, "-m", "inference_lab.benchmark",
                         "--endpoint", str(server.base_url.join("/v1/completions")), "--model", "local-model",
                         "--workload", str(WORKLOAD_PATH), "--concurrency", str(concurrency), "--output", str(path),
-                        *metadata_args,
+                        "--server-metrics", *metadata_args,
                         env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
                     )
@@ -329,6 +341,10 @@ class BenchmarkLoopbackTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(
                         measurement["outcomes"], {"success": 16, "rejected": 0, "timeout": 0, "failed": 0},
                     )
+                    self.assertEqual(measurement["engine"]["scheduler"], "serial")
+                    self.assertEqual(measurement["engine"]["mean_batch_size"], 1)
+                    self.assertAlmostEqual(measurement["engine"]["decode_tokens_per_second"],
+                                           16 / measurement["duration_seconds"])
                     self.assertEqual(measurement["usage_samples"], 16)
                     self.assertEqual(measurement["time_to_first_content_ms"]["samples"], 16)
                     self.assertEqual(measurement["request_throughput_rps"], 16 / measurement["duration_seconds"])
@@ -339,3 +355,41 @@ class BenchmarkLoopbackTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(report["model"]["revision"], expected_revision)
                     self.assertNotIn(load_workload(WORKLOAD_PATH).prompts[0], raw)
                     self.assertNotIn("Hello world", raw)
+
+
+class SchedulerBenchmarkTests(unittest.IsolatedAsyncioTestCase):
+    async def test_individual_budgets_and_arrivals_only_apply_after_warmup(self):
+        workload = replace(load_workload(WORKLOAD_PATH), prompts=("a", "b"),
+                           token_budgets=(1, 3), arrival_offsets_ms=(0, 25))
+        seen = []
+
+        async def send(request):
+            payload = json.loads(request.content)
+            seen.append((payload["prompt"], payload["max_tokens"]))
+            return httpx.Response(429)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+            _, phase = await run_benchmark(client, ENDPOINT, "local-model", workload, 2, 1, 2)
+        self.assertEqual(seen, [("a", 1), ("a", 1), ("b", 3)])
+        self.assertGreaterEqual(phase.duration_seconds, 0.023)
+        report = build_report("local-model", workload, ServingMetadata(), 2, 2, phase, phase)
+        self.assertEqual(report["generation"]["token_budgets"], [1, 3])
+        self.assertEqual(report["generation"]["arrival_offsets_ms"], [0, 25])
+
+    def test_workload_schedules_are_validated(self):
+        for name in ("decode", "prefill", "mixed", "staggered"):
+            self.assertTrue(load_workload(WORKLOAD_PATH.with_name(name + ".json")).prompts)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "input.json"
+            for options in ({"token_budgets": [1, 3]}, {"arrival_offsets_ms": [2, 1]},
+                            {"token_budgets": [1]}, {"arrival_offsets_ms": [True, 2]}):
+                path.write_text(json.dumps(dict(name="w", max_tokens=2, prompts=["a", "b"], **options)))
+                with self.assertRaises(BenchmarkInputError):
+                    load_workload(path)
+
+    def test_server_counters_must_share_a_window(self):
+        from inference_lab.benchmark.server_metrics import summarize
+        before = {"instance_id": "a", "request_outcomes": {"success": 10}}
+        for after in ({"instance_id": "b"}, {**before, "request_outcomes": {"success": 12}}):
+            with self.assertRaises(BenchmarkInputError):
+                summarize(before, after, 1.0, 1)

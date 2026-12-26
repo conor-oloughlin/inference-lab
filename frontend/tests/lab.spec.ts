@@ -89,3 +89,36 @@ test("compares fixture and real exports locally at desktop and phone widths", as
   expect(browserRequests.every(request => request.method === "GET" && !request.hasBody &&
     (request.path === "/lab" || request.path.startsWith("/lab/assets/") || request.path === "/api/lab/metrics"))).toBe(true);
 });
+
+test("renders live batch and cache utilization and compares scheduler settings", async ({ page }) => {
+  const engine = {
+    scheduler: "continuous", max_batch_size: 4, batch_window_ms: 0,
+    prefill_chunk_tokens: 128, kv_allocated_bytes: 188743680,
+  };
+  await page.route("**/api/lab/metrics", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ json: {
+      ...await response.json(),
+      engine: { ...engine, active_sequences: 2, kv_used_tokens: 2048, kv_capacity_tokens: 8192 },
+    } });
+  });
+  await page.goto("/lab");
+  const panel = page.getByRole("region", { name: "Scheduler utilization" });
+  await expect(panel).toContainText("2 / 4");
+  await expect(panel).toContainText("25%");
+  await expect(panel).toContainText("180 MiB reserved");
+  const run = JSON.parse(await readFile(fixture("run-concurrency-1.json"), "utf8"));
+  run.measurement.engine = {
+    ...engine, mean_kv_utilization: 0.25, mean_batch_size: 2, mean_first_token_ms: 20,
+    mean_inter_token_ms: 10, mean_queue_wait_ms: 1, prefill_tokens_per_second: 20, decode_tokens_per_second: 8,
+  };
+  await page.getByLabel("Choose candidate JSON").setInputFiles({
+    name: "continuous.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(run)),
+  });
+  run.measurement.engine.scheduler = "fixed";
+  await page.getByLabel("Choose reference JSON").setInputFiles({
+    name: "fixed.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(run)),
+  });
+  await expect(page.getByRole("row", { name: "Scheduler Changed fixed continuous" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Mean first token.*20 ms/ })).toBeVisible();
+});

@@ -111,11 +111,32 @@ PY
 
 The optional usage chunk arrives after the finish chunk and has an empty `choices` list.
 
+## Choose a scheduler
+
+Stop the previous server before changing modes. Both example checkpoints support all three modes on CPU and MPS. The same JSON and SSE clients work in each mode.
+
+```sh
+./scripts/start.sh --scheduler continuous --max-batch-size 4 --prefill-chunk-tokens 128
+```
+
+| Mode | Dispatch behavior |
+| --- | --- |
+| `serial` (default) | One generation at a time with Transformers' built-in greedy generator. |
+| `fixed` | Wait up to `--batch-window-ms` (default 2) for a group, dispatch early when full and admit the next group once every member finishes. |
+| `continuous` | Fill available slots between iterations. Advance ready decoders, then process a bounded chunk of pending prompts. |
+
+Both batching modes reserve up to `--max-batch-size` slots (default 4). Each has its own prompt, output budget, tokenizer state and KV cache. A full response buffer pauses only that sequence. A cancelled slot becomes reusable when its current forward returns. Fixed batches can shrink as sequences finish. Only continuous batches refill mid-generation.
+
+In continuous mode `--prefill-chunk-tokens` bounds the total padded prompt tokens per round. A smaller value shortens individual prefill calls and increases the number of calls needed for long prompts. Larger batches consume more memory. Four SmolLM2 float16 slots at 2,048 tokens reserve 180 MiB for keys and values, excluding weights, temporary tensors and allocator overhead. The lab shows occupied slots and valid KV tokens.
+
+Batch mode currently requires a full-attention Llama or Qwen2 checkpoint using PyTorch SDPA. Use serial mode for other architectures. Greedy tokens can differ across batch shapes when floating-point rounding changes the highest-scoring token.
+
 ## Serving limits
 
 | Flag | Default | What it controls |
 | --- | --- | --- |
-| `--queue-capacity` | 8 | Maximum waiting requests, excluding the single active request. Use 0 to allow only the active request. |
+| `--queue-capacity` | 8 | Maximum waiting requests beyond reserved slots. Set to 0 to reject work that would wait for a free slot. |
+| `--max-request-bytes` | 1048576 | Maximum completion body size, including JSON and UTF-8 encoding. |
 | `--max-prompt-tokens` | 2048 | Positive maximum number of prompt tokens, including special tokens. |
 | `--max-output-tokens` | 256 | Positive maximum number of requested new tokens per generation. |
 
@@ -192,3 +213,14 @@ npm --prefix frontend test
 (cd frontend && npx playwright install chromium)
 PATH="$PWD/.venv/bin:$PATH" npm --prefix frontend run test:browser
 ```
+
+### Check the batch runtime
+
+With the runtime dependencies installed, use the tiny CPU models for a cache check without downloads. The second command runs a separate real-model HTTP check, starting and stopping its own loopback servers. It compares output and usage, mixes prompt lengths, and checks overlapping requests and disconnect recovery.
+
+```sh
+PYTHONPATH=src .venv/bin/python tests/cache_parity.py
+PYTHONPATH=src:tests .venv/bin/python tests/real_batch_smoke.py --device cpu
+```
+
+On Apple Silicon, repeat with `--device mps`. Add `--profile configs/qwen2.5-0.5b.toml` to test Qwen or `--float32` to investigate precision-sensitive differences.

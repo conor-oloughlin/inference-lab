@@ -1,0 +1,22 @@
+{
+  "name": "decode",
+  "max_tokens": 96,
+  "prompts": [
+    "The capital of France is",
+    "The largest planet in the solar system is",
+    "Continue the sequence: 2, 4, 8, 16,",
+    "Convert 90 minutes to hours.",
+    "Give one example of how plants disperse their seeds.",
+    "Translate to Spanish: The library opens at nine.",
+    "Explain what a file extension tells you.",
+    "Sort these words alphabetically: kite, apple, stone, bridge.",
+    "The capital of France is",
+    "The largest planet in the solar system is",
+    "Continue the sequence: 2, 4, 8, 16,",
+    "Convert 90 minutes to hours.",
+    "Give one example of how plants disperse their seeds.",
+    "Translate to Spanish: The library opens at nine.",
+    "Explain what a file extension tells you.",
+    "Sort these words alphabetically: kite, apple, stone, bridge."
+  ]
+}

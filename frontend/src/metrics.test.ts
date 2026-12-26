@@ -78,3 +78,14 @@ test("rejects unusable timestamps, counters, and unknown versions", () => {
   assert.throws(() => sample(1, { generated_tokens_total: -4 }), /generated_tokens_total/);
   assert.throws(() => sample(1, { schema_version: 2 }), /version 2 is unsupported/);
 });
+
+test("reads live slot and cache usage, rejecting over-capacity readings", () => {
+  const engine = {
+    scheduler: "fixed", max_batch_size: 4, batch_window_ms: 2, prefill_chunk_tokens: 0,
+    kv_allocated_bytes: 188743680, active_sequences: 3, kv_used_tokens: 2048, kv_capacity_tokens: 8192,
+  };
+  assert.equal(sample(1, { engine }).engine?.active, 3);
+  assert.equal(sample(1, { engine }).engine?.used, 2048);
+  engine.active_sequences = 5;
+  assert.throws(() => sample(1, { engine }), /exceeds capacity/);
+});

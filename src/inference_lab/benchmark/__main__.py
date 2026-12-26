@@ -18,6 +18,7 @@ async def _measure(args: argparse.Namespace, endpoint: httpx.URL, workload: Work
     async with httpx.AsyncClient(timeout=None, limits=limits) as client:
         return await run_benchmark(
             client, endpoint, args.model, workload, args.concurrency, args.warmup_requests, args.timeout_seconds,
+            server_metrics=args.server_metrics,
         )
 
 
@@ -30,6 +31,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--concurrency", type=int, default=1, help="Maximum in-flight requests (default 1).")
     parser.add_argument("--warmup-requests", type=int, default=2, help="Requests before measurement (default 2).")
     parser.add_argument("--timeout-seconds", type=float, default=130.0, help="Per-request deadline (default 130).")
+    parser.add_argument("--server-metrics", action="store_true",
+                        help="Measure scheduler counters on an isolated Inference Lab server.")
     parser.add_argument("--metadata", type=Path, help="Path to optional serving metadata JSON.")
     args = parser.parse_args(argv)
 

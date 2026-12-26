@@ -6,20 +6,21 @@ Use one row per story. Status values are Planned, In progress, In review, Verifi
 | --- | --- | --- | --- | --- |
 | IL-001 | `runtime` | model_config | Done | `feat/mvp-model-config` at `942fe70`. Configuration tests passed. See runtime handoff below. |
 | IL-002 | `api` | api_contracts | Done | `feat/mvp-api-contracts` at `f29d707`. Draft contracts and fixtures verified. See serving handoff below. |
-| IL-003 | `runtime` | runtime_il003 | Verification pending | [PR #4](https://github.com/conor-oloughlin/inference-lab/pull/4). Both pinned checkpoints passed on CPU. Real MPS smoke remains pending. |
-| IL-004 | `api` | api_il004 | Verification pending | [PR #3](https://github.com/conor-oloughlin/inference-lab/pull/3). Ready-model integration verified with the pinned SmolLM2 checkpoint on arm64 CPU. Integration merge pending in [IL-007](handoffs/il-007-scheduler.md). |
-| IL-005 | `api` | codex | In review | `feat/il-005-json-completions`. SDK loopback and real CPU completion verified. [Handoff](handoffs/il-005-json-completions.md). |
-| IL-006 | `api` | codex | In review | `codex/il-006-streaming`. SSE and SDK compatibility verified. [Handoff](handoffs/il-006-streaming.md). |
-| IL-007 | `scheduler` | codex | In progress | `codex/il-007-scheduler`. 69 tests passed. CPU readiness, discovery, and scheduled generation verified. [Handoff](handoffs/il-007-scheduler.md). Merge pending. |
-| IL-008 | `scheduler` | codex | Verification pending | [PR #8](https://github.com/conor-oloughlin/inference-lab/pull/8) merged. All four HTTP recovery checks passed on the IL-006 branch. Close after IL-006 merges. [Handoff](handoffs/il-008-cancellation-recovery.md). |
-| IL-009 | `measurement` | codex | In review | `feature/il-009-serving-metrics`. 108 tests passed, including loopback SDK and cancellation checks. [Handoff](handoffs/il-009-serving-metrics.md). |
-| IL-010 | `measurement` | codex | In review | `feature/il-010-benchmark-cli`. Verified the CLI at concurrency 1 and 4 with the fake backend. [Handoff](handoffs/il-010-benchmark-cli.md). |
-| IL-011 | `measurement` | codex | In review | `feature/il-011-m2-max-baseline`. Real MPS benchmark at concurrency 1 and 4 verified. [Handoff](handoffs/il-011-m2-max-baseline.md). |
-| IL-012 | `api` | codex | In review | `feature/il-012-deterministic-ci`. 121 deterministic tests passed locally on Python 3.11. [Handoff](handoffs/il-012-deterministic-ci.md). |
-| IL-013 | `api` | codex | In review | `feature/il-013-quickstart`. Verified M2 Max setup, model switch, CPU smoke, benchmarks, and browser comparison. [Handoff](handoffs/il-013-quickstart.md). |
-| IL-014 | `measurement` | codex | In review | `feature/il-014-browser-lab`. Browser smoke passed with fixture and M2 Max exports. [Handoff](handoffs/il-014-browser-lab.md). |
+| IL-003 | `runtime` | runtime_il003 | Done | [PR #4](https://github.com/conor-oloughlin/inference-lab/pull/4) merged. Both pinned models verified on MPS and CPU. See IL-013. |
+| IL-004 | `api` | api_il004 | Done | [PR #3](https://github.com/conor-oloughlin/inference-lab/pull/3) merged. Live discovery and readiness verified in IL-013. |
+| IL-005 | `api` | codex | Done | [PR #9](https://github.com/conor-oloughlin/inference-lab/pull/9) merged. JSON SDK loopback and CPU completion verified. |
+| IL-006 | `api` | codex | Done | [PR #10](https://github.com/conor-oloughlin/inference-lab/pull/10) merged. SSE and SDK tests passed. |
+| IL-007 | `scheduler` | codex | Done | [PR #7](https://github.com/conor-oloughlin/inference-lab/pull/7) merged. Bounded queue, readiness and CPU generation verified. |
+| IL-008 | `scheduler` | codex | Done | [PR #8](https://github.com/conor-oloughlin/inference-lab/pull/8) merged. All four HTTP recovery checks passed with IL-006. |
+| IL-009 | `measurement` | codex | Done | [PR #11](https://github.com/conor-oloughlin/inference-lab/pull/11) merged. Counters, histograms and cancellation checks passed. |
+| IL-010 | `measurement` | codex | Done | [PR #12](https://github.com/conor-oloughlin/inference-lab/pull/12) merged. Fixture and loopback exports verified. |
+| IL-011 | `measurement` | codex | Done | [PR #13](https://github.com/conor-oloughlin/inference-lab/pull/13) merged. M2 Max baseline at concurrency 1 and 4 recorded. |
+| IL-012 | `api` | codex | Done | [PR #14](https://github.com/conor-oloughlin/inference-lab/pull/14) merged. Hosted deterministic checks passed on main at `2cd1ede`. |
+| IL-013 | `api` | codex | Done | [PR #16](https://github.com/conor-oloughlin/inference-lab/pull/16) merged. M2 Max setup, model switch, CPU smoke and browser checks passed. |
+| IL-014 | `measurement` | codex | Done | [PR #15](https://github.com/conor-oloughlin/inference-lab/pull/15) merged. Browser smoke passed with fixture and M2 Max exports. |
+| IL-015 | `scheduler` | codex | In review | `feature/il-015-continuous-batching`. Implementation and local verification complete. [Verification and remaining work](handoffs/il-015-continuous-batching.md). |
 
-## Handoffs
+## Historical handoffs
 
 ### IL-001 to model execution
 

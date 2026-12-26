@@ -36,7 +36,7 @@ A developer can run the same API and benchmark suite on a Mac or an NVIDIA-equip
 ### Features beyond the MVP
 
 - **Verified CUDA profiles.** Add tested setup instructions for NVIDIA GPUs on Linux and Windows through WSL 2. Keep the client request format consistent across MPS, CPU, and CUDA.
-- **Configurable microbatching.** Group compatible non-streaming requests. Expose batch size and dispatch window and retain a batch-size-one baseline. Continue serving streaming requests without batching in v1.
+- **Configurable batching.** Compare serial, fixed and continuous scheduling for JSON and streaming requests. Tune batch capacity, fixed dispatch window and continuous prefill budget. See [decision 0008](decisions/0008-iteration-scheduling.md).
 - **Expanded performance comparisons.** Use the MVP browser lab to compare recorded runs across Apple Silicon and verified NVIDIA devices and across batching configurations. Include peak memory where meaningful device measurements are available.
 - **Cloud deployment.** Provide a reproducible single-GPU Linux container deployment and runbook for model storage, readiness, access control, and operational checks.
 - **Release documentation.** Publish the supported platform matrix, configuration and API references, benchmark instructions, and a case study with measured results.
@@ -50,4 +50,4 @@ A developer can run the same API and benchmark suite on a Mac or an NVIDIA-equip
 
 ## Later work
 
-Continuous batching, vLLM or other execution engines, automatic tuning, request routing across multiple loaded models, and multi-GPU scaling are follow-up candidates. One model per server instance and a single GPU per hosted instance are the v1 scope.
+Shared-prefix caching, speculative decoding, vLLM or other execution engines, automatic tuning, request routing across multiple loaded models, and multi-GPU scaling are follow-up candidates. One model per server instance and a single GPU per hosted instance are the v1 scope.
