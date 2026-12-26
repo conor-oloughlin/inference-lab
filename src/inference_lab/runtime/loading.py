@@ -8,6 +8,7 @@ from inference_lab.config import Device, HubCheckpoint, LocalCheckpoint, ModelCo
 from inference_lab.contracts import Backend, ModelInfo
 
 from .errors import ModelLoadError
+from .step_backend import TorchStepBackend
 from .torch_backend import TorchBackend
 
 _HUB_ARTIFACTS = (
@@ -22,6 +23,15 @@ _TOKENIZER_LIMIT_SENTINEL = 10**20
 
 def load_backend(config: ModelConfig) -> Backend:
     """Load a single model before publishing its effective runtime information."""
+    return TorchBackend(*_load(config))
+
+
+def load_step_backend(config: ModelConfig, capacity: int) -> TorchStepBackend:
+    """Load one model with preallocated per-sequence KV storage."""
+    return TorchStepBackend(*_load(config), capacity)
+
+
+def _load(config: ModelConfig):
     try:
         torch = import_module("torch")
         transformers = import_module("transformers")
@@ -63,7 +73,7 @@ def load_backend(config: ModelConfig) -> Backend:
             "Could not initialize the causal model. Check its tokenizer and safetensors "
             "artifacts and the selected device and precision."
         ) from None
-    return TorchBackend(torch, transformers, model, tokenizer, info)
+    return torch, transformers, model, tokenizer, info
 
 
 def _resolve_precision(device: Device, setting: Precision) -> Precision:

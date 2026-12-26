@@ -70,6 +70,7 @@ def generate_tokens(
             input_ids=input_ids,
             attention_mask=torch.ones_like(input_ids),
             generation_config=generation_config,
+            use_model_defaults=False,
             streamer=streamer,
             stopping_criteria=transformers.StoppingCriteriaList([StopWhenCancelled()]),
         )

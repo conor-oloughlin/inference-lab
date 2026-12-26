@@ -1,5 +1,6 @@
 """Serve the optional browser lab and its aggregate metrics feed."""
 
+from dataclasses import asdict
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -18,7 +19,10 @@ def mount_lab(app: FastAPI, dist: Path) -> None:
     @app.get("/api/lab/metrics")
     async def lab_metrics(request: Request) -> JSONResponse:
         snapshot = request.app.state.metrics.snapshot()
-        duration = snapshot.request_duration_seconds
+        timings = {}
+        for name in ("request_duration_seconds", "queue_wait_seconds", "first_token_seconds", "inter_token_seconds"):
+            duration = getattr(snapshot, name)
+            timings[name] = {"count": duration.count, "sum_seconds": duration.sum_seconds}
         return JSONResponse(
             {
                 "schema_version": 1,
@@ -28,7 +32,8 @@ def mount_lab(app: FastAPI, dist: Path) -> None:
                 "queue_depth": snapshot.queue_depth,
                 "request_outcomes": dict(snapshot.request_outcomes),
                 "generated_tokens_total": snapshot.generated_tokens_total,
-                "request_duration_seconds": {"count": duration.count, "sum_seconds": duration.sum_seconds},
+                "engine": asdict(snapshot.engine),
+                **timings,
             },
             headers=_NO_STORE,
         )

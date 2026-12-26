@@ -1,5 +1,6 @@
 """Bounded scheduling for one synchronous inference backend."""
 
-from .worker import InferenceScheduler, SchedulerLimits
+from .policy import BatchPolicy, SchedulerLimits
+from .worker import InferenceScheduler
 
-__all__ = ["InferenceScheduler", "SchedulerLimits"]
+__all__ = ["BatchPolicy", "InferenceScheduler", "SchedulerLimits"]

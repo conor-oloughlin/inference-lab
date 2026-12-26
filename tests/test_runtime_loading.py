@@ -55,6 +55,12 @@ class RuntimeLoadingTests(RuntimeFixture, unittest.TestCase):
         self.assertEqual(backend.model_info.alias, "another-alias")
         self.assertEqual(backend.model_info.context_window, 16)
 
+    def test_batch_loader_rejects_an_unsupported_architecture(self):
+        from inference_lab.runtime import load_step_backend
+        self.model.config.model_type = "unsupported"
+        with self.assertRaisesRegex(ModelLoadError, "full-attention"):
+            load_step_backend(self.config, 4)
+
     def test_context_requires_credible_model_or_tokenizer_metadata(self):
         self.model.config.max_position_embeddings = None
         with self.assertRaisesRegex(ModelLoadError, "context window"):

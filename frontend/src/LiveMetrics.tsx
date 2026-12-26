@@ -62,6 +62,7 @@ function Readout({ label, value, unit, detail }: {
 export function LiveMetrics() {
   const { status, snapshot, points } = useLiveMetrics();
   const current = points.at(-1);
+  const engine = snapshot?.engine;
   const outcomes = Object.entries(snapshot?.outcomes ?? {});
   const interval = current?.intervalSeconds ? `Last ${formatNumber(current.intervalSeconds)} s` : null;
   const latencyDetail = interval && current?.meanLatencyMs == null ? "No latency in the last interval" : interval;
@@ -92,6 +93,21 @@ export function LiveMetrics() {
         <Readout label="Mean request latency" value={current?.meanLatencyMs ?? null} unit="ms"
           detail={latencyDetail ?? "Needs two fresh samples"} />
       </dl>
+
+      {engine && (
+        <section className="panel engine-strip" aria-label="Scheduler utilization">
+          <div><h3>Scheduler</h3><span>{engine.scheduler}</span></div>
+          <div>
+            <label htmlFor="active-slots">Active sequences <strong>{engine.active} / {engine.slots}</strong></label>
+            <meter id="active-slots" min={0} max={engine.slots} value={engine.active} />
+          </div>
+          {engine.capacity > 0 ? <div>
+            <label htmlFor="cache-slots">KV cache <strong>{formatNumber(100 * engine.used / engine.capacity)}%</strong></label>
+            <meter id="cache-slots" min={0} max={engine.capacity} value={engine.used} />
+            <small>{engine.used.toLocaleString()} tokens · {formatNumber(engine.cacheBytes / 1048576)} MiB reserved</small>
+          </div> : <div className="muted">Model-managed KV cache</div>}
+        </section>
+      )}
 
       <div className="live-grid">
         <section className="panel trends" aria-labelledby="trends-title">

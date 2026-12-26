@@ -88,6 +88,7 @@ If a request fails before sending headers, the server returns its normal HTTP er
 | 400 | `invalid_request` | `invalid_request_error` | Invalid JSON, field type, or unsupported parameter. |
 | 400 | `token_limit_exceeded` | `invalid_request_error` | Prompt or output budget exceeds a configured limit or the model context. |
 | 404 | `model_not_found` | `invalid_request_error` | The requested model alias differs from the loaded model. |
+| 413 | `request_too_large` | `invalid_request_error` | The body exceeds `--max-request-bytes`, including for chunked requests. |
 | 429 | `queue_full` | `rate_limit_error` | Queue admission would exceed capacity. |
 | 503 | `model_not_ready` | `server_error` | The model or worker is unavailable. |
 | 504 | `request_timeout` | `server_error` | The request deadline expired before completion. |
@@ -103,13 +104,23 @@ If a request fails before sending headers, the server returns its normal HTTP er
 | --- | --- | --- |
 | `inference_lab_requests_total` | Counter | One outcome per completion request, including rejections and disconnects. |
 | `inference_lab_request_duration_seconds` | Histogram | Time from completion route entry through the final write or disconnect. Includes JSON and SSE. |
-| `inference_lab_queue_depth` | Gauge | Current waiting requests. The active slot is excluded. |
+| `inference_lab_queue_depth` | Gauge | Current waiting requests. Active slots are excluded. |
 | `inference_lab_queue_wait_seconds` | Histogram | Time from admission to worker dispatch. Includes immediate dispatch and excludes requests cancelled or expired before dispatch. |
 | `inference_lab_generated_tokens_total` | Counter | Backend-reported completion tokens observed by the scheduler, including partial output from failed or cancelled requests. |
 
+The worker also exposes the following Prometheus series.
+
+| Series with the `inference_lab_` prefix | Meaning |
+| --- | --- |
+| `first_token_seconds`, `inter_token_seconds` | Histograms of admission to first generated token and gaps between observed tokens of a sequence. Both include tokens without visible text. |
+| `active_sequences`, `max_batch_size` | Occupied slots and configured slot capacity. |
+| `kv_used_tokens`, `kv_capacity_tokens`, `kv_allocated_bytes` | Valid positions, total positions and reserved tensor bytes in the explicit cache. Zero for serial, where Transformers manages storage. |
+| `steps_total`, `batch_rows_total` | Forward steps and sum of participating rows. The serial path infers steps from observed token advances. |
+| `prefill_tokens_total`, `decode_tokens_total` | Prompt tokens processed without padding and subsequent one-token decode inputs. The first output is predicted by prefill. |
+
 The eight `outcome` values are `success`, `invalid`, `model_not_found`, `not_ready`, `overloaded`, `timeout`, `cancelled`, and `backend_error`. A client disconnect before the final write counts as `cancelled`. An SSE error uses the failure category even when headers have already sent HTTP 200. Metric labels omit prompt and completion text, model aliases, and request IDs.
 
-Both histograms use inclusive bounds in seconds at `0.001`, `0.005`, `0.01`, `0.025`, `0.05`, `0.1`, `0.25`, `0.5`, `1`, `2.5`, `5`, `10`, `30`, `60`, `120`, and `+Inf`. Bucket counts, observation counts, and sums accumulate from server startup. Use histogram bucket deltas over the interval you want to measure for percentile estimates.
+All histograms use inclusive bounds in seconds at `0.001`, `0.005`, `0.01`, `0.025`, `0.05`, `0.1`, `0.25`, `0.5`, `1`, `2.5`, `5`, `10`, `30`, `60`, `120`, and `+Inf`. Bucket counts, observation counts, and sums accumulate from server startup. Use histogram bucket deltas over the interval you want to measure for percentile estimates.
 
 ### Browser lab snapshot
 
@@ -126,6 +137,8 @@ frontend build is absent.
 | `request_outcomes` | Cumulative request count for each outcome listed above. |
 | `generated_tokens_total` | Cumulative output tokens, including partial output from failed or cancelled work. |
 | `request_duration_seconds` | Cumulative observation `count` and `sum_seconds`. |
+
+The snapshot also includes count and sum for `queue_wait_seconds`, `first_token_seconds` and `inter_token_seconds`. Its `engine` object carries effective scheduler settings, the slot and cache gauges, and cumulative step, row and token totals. `kv_token_samples` sums the valid KV positions observed at step boundaries. These additions are optional when reading older snapshots.
 
 The lab derives tokens per second and mean request latency from consecutive
 samples within the same recorder instance. At least two fresh samples are

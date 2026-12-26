@@ -11,7 +11,11 @@ _RESULT_BUFFER_SIZE = 8
 
 
 class GenerationHandle:
-    def __init__(self, cancel_request: Callable[["GenerationHandle"], None]) -> None:
+    def __init__(
+        self, cancel_request: Callable[["GenerationHandle"], None],
+        resume: Callable[[], None] | None = None,
+    ) -> None:
+        self._resume = resume
         self.cancelled = Event()
         self._cancel_request = cancel_request
         self._loop = asyncio.get_running_loop()
@@ -26,6 +30,12 @@ class GenerationHandle:
         with self._condition:
             if self._outcome is None:
                 self._deadline_timer = self._loop.call_later(delay, expire)
+
+    @property
+    def writable(self) -> bool:
+        """Only the owning worker publishes, so a free cell stays free until its next step."""
+        with self._condition:
+            return len(self._deltas) < _RESULT_BUFFER_SIZE
 
     def publish(self, delta: TextDelta) -> bool:
         """Wait on the worker thread for buffer space or cancellation."""
@@ -68,14 +78,19 @@ class GenerationHandle:
     async def __aiter__(self) -> AsyncIterator[GenerationEvent]:
         try:
             while True:
+                resume = False
                 with self._condition:
                     if self._deltas:
+                        resume = len(self._deltas) == _RESULT_BUFFER_SIZE
                         event = self._deltas.popleft()
                         self._condition.notify()
                     else:
                         event = self._outcome
                         if event is None:
                             self._readable.clear()
+                # Never take the scheduler lock while holding the buffer lock.
+                if resume and self._resume is not None:
+                    self._resume()
                 if event is None:
                     await self._readable.wait()
                 elif isinstance(event, Failure):

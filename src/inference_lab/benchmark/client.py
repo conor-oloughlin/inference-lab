@@ -1,6 +1,7 @@
 """Measure one streamed completion using the public HTTP contract."""
 
 import asyncio
+import codecs
 import json
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
@@ -37,9 +38,29 @@ def _error_outcome(body: object) -> Outcome:
     return Outcome.FAILED
 
 
+async def _sse_lines(response: httpx.Response) -> AsyncIterator[str]:
+    """Split only on CR, LF and CRLF. Unicode separators are legal JSON content."""
+    decoder = codecs.getincrementaldecoder("utf-8-sig")()
+    partial = ""
+    after_cr = False
+    async for chunk in response.aiter_bytes():
+        text = decoder.decode(chunk)
+        if not text:
+            continue
+        if after_cr:
+            text = text.removeprefix("\n")
+        after_cr = text.endswith("\r")
+        lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        lines[0] = partial + lines[0]
+        partial = lines.pop()
+        for line in lines:
+            yield line
+    decoder.decode(b"", final=True)
+
+
 async def _sse_data(response: httpx.Response) -> AsyncIterator[str]:
     parts = []
-    async for line in response.aiter_lines():
+    async for line in _sse_lines(response):
         if not line:
             if parts:
                 yield "\n".join(parts)

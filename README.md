@@ -15,6 +15,8 @@ cd inference-lab
 
 Open [Performance Lab](http://127.0.0.1:8000/lab) in your browser. The first start downloads the SmolLM2 model. Leave the server running and follow the [getting started guide](docs/getting-started.md) to send a prompt, switch models, and compare benchmark runs.
 
+Try iteration-level scheduling on the same server with `./scripts/start.sh --scheduler continuous`. The worker batches active streams, processes long prompts in chunks and reuses per-sequence KV slots. See [scheduling and verification](docs/getting-started.md#choose-a-scheduler) and the [benchmark options](docs/benchmarks.md#scheduler-measurements).
+
 ## Documentation
 
 - [Project overview](docs/overview.md)

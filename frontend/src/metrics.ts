@@ -1,3 +1,4 @@
+import { liveEngine } from "./engine";
 import { count, nonnegative, record, text, timestamp, versionOne } from "./validation";
 
 export const pollSettings = {
@@ -15,6 +16,7 @@ export function parseSnapshot(value: unknown) {
     ? null
     : record(snapshot.request_duration_seconds, "request_duration_seconds");
   return {
+    engine: liveEngine(snapshot.engine),
     instanceId: text(snapshot.instance_id, "instance_id"),
     startedAt: timestamp(snapshot.started_at, "started_at"),
     collectedAt: timestamp(snapshot.collected_at, "collected_at"),
