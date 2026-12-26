@@ -24,4 +24,4 @@ Open [Performance Lab](http://127.0.0.1:8000/lab) in your browser. The first sta
 
 ## Initial direction
 
-Start on Apple Silicon with PyTorch MPS and a small causal language model. Design for CPU and NVIDIA CUDA support, with cloud deployment and additional serving backends planned for later.
+Start on Apple Silicon with PyTorch MPS and a small causal language model. Design for CPU and NVIDIA CUDA support in progress, with cloud deployment and additional serving backends planned for later.
